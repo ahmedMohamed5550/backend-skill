@@ -55,7 +55,7 @@ Use Laravel's `$table->id()`, `$table->uuid('uuid')->unique()`, and `$table->tim
 
 - See also: SKILL.md › Database Transactions.
 - Transactions must be implemented in the Service layer, never in Controllers.
-- Controllers catch propagated exceptions, log them, and return the approved generic API error response.
+- Exceptions propagate to the approved central exception handler (references/api-standards.md, Centralized Exception Handling), which reports unexpected failures and renders the approved envelope; Controllers do not catch exceptions.
 - Never manually commit a transaction that is managed by `DB::transaction()`.
 
 ## Bulk Delete

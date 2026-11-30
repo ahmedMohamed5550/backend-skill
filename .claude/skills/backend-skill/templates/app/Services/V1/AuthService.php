@@ -2,6 +2,7 @@
 
 namespace App\Services\V1;
 
+use App\Exceptions\BusinessException;
 use App\Models\V1\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\DB;
@@ -180,9 +181,12 @@ class AuthService
      * remember token, and dispatches the native PasswordReset event. All
      * inside a database transaction.
      *
-     * @throws ValidationException for an invalid/expired token or unknown
-     *                            email (the native InvalidToken/InvalidUser
-     *                            statuses — never a 500)
+     * @throws BusinessException for an invalid/expired token or unknown
+     *                           email (the native InvalidToken/InvalidUser
+     *                           statuses — the expected business failure of
+     *                           the reset request, rendered as the approved
+     *                           422 envelope by the central exception
+     *                           handler — never a 500)
      */
     public function resetPassword(array $data): void
     {
@@ -203,11 +207,11 @@ class AuthService
 
         if ($status !== Password::PASSWORD_RESET) {
             // InvalidToken (wrong, used, or expired token) or InvalidUser
-            // (unknown address): the expected business failure of the
-            // reset request.
-            throw ValidationException::withMessages([
-                'email' => 'This password reset token is invalid or has expired.',
-            ]);
+            // (unknown address): the expected business failure of the reset
+            // request. The central exception handler renders the reset-token
+            // message as the approved 422 envelope — never a 500, never an
+            // internal detail.
+            throw new BusinessException('This password reset token is invalid or has expired.');
         }
     }
 
@@ -217,17 +221,16 @@ class AuthService
      *
      * The notification builds the signed verification URL for the route
      * named verification.verify — Laravel's native mechanics, no custom
-     * notification. Resending for an already verified account is a 422
-     * business failure, not a silent success.
+     * notification. Resending for an already verified account is a
+     * business rule failure, not a silent success: the central exception
+     * handler renders it as the approved 422 envelope.
      *
-     * @throws ValidationException when the account is already verified
+     * @throws BusinessException when the account is already verified
      */
     public function resendVerificationEmail(User $user): void
     {
         if ($user->hasVerifiedEmail()) {
-            throw ValidationException::withMessages([
-                'email' => 'The email address is already verified.',
-            ]);
+            throw new BusinessException('The email address is already verified.');
         }
 
         $user->sendEmailVerificationNotification();

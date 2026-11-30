@@ -197,7 +197,7 @@ class PasswordResetTest extends TestCase
         $this->resetWith($token)->assertOk();
 
         // The broker deletes the token row on success: replaying the same
-        // token answers the invalid-token validation failure, and the row
+        // token answers the invalid-token business failure, and the row
         // stays deleted.
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => $this->user->email]);
 
@@ -211,10 +211,15 @@ class PasswordResetTest extends TestCase
 
     public function test_reset_password_rejects_an_invalid_token(): void
     {
+        // Invalid or expired token: the expected business failure —
+        // BusinessException from the service, rendered by the central
+        // exception handler as the approved 422 envelope
+        // (references/api-standards.md, Centralized Exception Handling).
         $this->resetWith('not-a-real-token')
             ->assertStatus(422)
             ->assertJsonPath('status_code', 422)
-            ->assertJsonPath('message', 'The provided data is invalid.');
+            ->assertJsonPath('message', 'This password reset token is invalid or has expired.')
+            ->assertJsonPath('data', []);
 
         // Nothing changed.
         $this->assertTrue(Hash::check('password', $this->user->fresh()->password));

@@ -65,7 +65,7 @@ Do not re-enable Passport's automatic routes, do not register any additional OAu
 - Failed credential verification and an invalid `client_id`/`redirect_uri` at `login` both return the approved 422 envelope (the `AuthService` template converts league's `OAuthServerException` for the expected client failures).
 - `register` answers **201** with the `Account registered successfully. A verification email has been sent to your email address.` message and the new user's public profile (`uuid`, `name`, `email`, `email_verified_at: null`); validation failures — including the duplicate-email `unique` rule — answer the standard 422 envelope. Registration answers 422 for an existing address; unlike the password reset flow, it never hides whether an account exists (registration requires a unique address by definition).
 - `forgot-password` always answers the identical neutral 200 (its message is the same for registered and unknown addresses); the native broker throttle surfaces as 429 with `Retry-After`; a consumed/invalid reset token answers 422 with the `This password reset token is invalid or has expired.` message.
-- The verification route answers 200 with the `The email address has been verified successfully.` message (idempotent for already verified accounts), 403 for expired/tampered signatures (the `This verification link is invalid or has expired.` message, rendered by the central `InvalidSignatureException` handler in `bootstrap/app.php`), 404 for an unknown uuid, and 422 for a signature-valid link whose hash does not match the addressed user's email. `email/resend` answers 200 with the `Verification email sent successfully.` message, and 422 with the `The email address is already verified.` message when the account is already verified.
+- The verification route answers 200 with the `The email address has been verified successfully.` message (idempotent for already verified accounts), 403 for expired/tampered signatures (the `This verification link is invalid or has expired.` message, rendered by the approved central `ApiExceptionHandler` in `app/Exceptions`, wired through `bootstrap/app.php`), 404 for an unknown uuid, and 422 for a signature-valid link whose hash does not match the addressed user's email. `email/resend` answers 200 with the `Verification email sent successfully.` message, and 422 with the `The email address is already verified.` message when the account is already verified.
 
 ### Token lifetimes
 
@@ -117,7 +117,7 @@ Every project ships Email Verification and Resend Verification Email as part of 
 ### Approved flow
 
 1. **`GET /api/v1/auth/email/verify/{uuid}/{hash}`** — the handler the framework's `VerifyEmail` notification builds its signed URL for. The route is registered in `routes/v1/auth.php` with the native route name **`verification.verify`** and Laravel's `signed` middleware (`ValidateSignature`), and it is public: the signature **is** the authorization, exactly like Laravel's own verification flow, because an email client cannot present a Bearer token. The link addresses the user by **uuid** — public API identifiers are UUIDs, never database ids — so the approved `AppServiceProvider` template registers `VerifyEmail::createUrlUsing()` (Laravel's official URL customization hook, the same mechanism as the `ResetPassword::createUrlUsing()` registration of the Password Reset flow): it builds the same `URL::temporarySignedRoute('verification.verify', ...)` URL with the `uuid` route parameter instead of the framework default's database `id`, while everything else stays native — the same notification, the 60-minute expiry from `auth.verification.expire`, and the `sha1(email)` hash. Do not remove that registration: without it, `URL::temporarySignedRoute()` throws a `MissingRouteParameterException` against the `{uuid}` route the moment a notification is mailed. The `signed` middleware rejects an expired link (60 minutes) or a tampered one with 403; the central exception handler renders it as the approved envelope with the `This verification link is invalid or has expired.` message. The `AuthService::verifyEmail()` resolves the user by uuid (`User::where('uuid', $uuid)->firstOrFail()`), then checks `hash_equals(sha1($user->getEmailForVerification()), $hash)` (mirroring the framework's own `EmailVerificationRequest` validation), and calls `markEmailAsVerified()` inside `DB::transaction()` — stamping `email_verified_at` and dispatching the native `Verified` event. Following the link again stays idempotently successful.
-2. **`POST /api/v1/auth/email/resend`** (`auth:api`, `throttle:email_resend`) — calls the native `$user->sendEmailVerificationNotification()`, which mails the framework's `VerifyEmail` notification untouched (the route named `verification.verify` is exactly the name the notification builds its `URL::temporarySignedRoute` URL for — through the `createUrlUsing()` hook — so no custom notification is needed). Resending for an already verified account is a 422 business failure, not a silent success.
+2. **`POST /api/v1/auth/email/resend`** (`auth:api`, `throttle:email_resend`) — calls the native `$user->sendEmailVerificationNotification()`, which mails the framework's `VerifyEmail` notification untouched (the route named `verification.verify` is exactly the name the notification builds its `URL::temporarySignedRoute` URL for — through the `createUrlUsing()` hook — so no custom notification is needed). Resending for an already verified account throws `BusinessException` from the Service and answers the approved 422 envelope with the `The email address is already verified.` message — a business failure, not a silent success.
 3. **`GET /api/v1/auth/me`** includes `email_verified_at` (null until verified) so clients know the verification status.
 
 Hard requirements:
@@ -222,51 +222,27 @@ The scaffold never installs or copies anything Social Login related, and `templa
             Route::delete('/social/{provider}', 'unlinkProvider');
         });
 
-6. Add the social actions to `AuthController` (the module keeps exactly one Controller and one Service). The response contract is the login envelope; failures follow the central exception rules:
+6. Add the social actions to `AuthController` (the module keeps exactly one Controller and one Service). The response contract is the login envelope. Controllers never wrap actions in try/catch: failures are exceptions that propagate to the central `ApiExceptionHandler` (references/api-standards.md, Centralized Exception Handling); expected business failures throw `BusinessException` from the Service:
 
         public function socialLogin(SocialLoginRequest $request, string $provider): JsonResponse
         {
-            try {
-                $code = $this->authService->socialLogin($provider, $request->validated());
+            $code = $this->authService->socialLogin($provider, $request->validated());
 
-                return $this->apiResponse('Logged in successfully.', 200, ['code' => $code]);
-            } catch (ValidationException $e) {
-                throw $e;
-            } catch (\Throwable $e) {
-                Log::error('Social login failed: '.$e->getMessage());
-
-                return $this->apiResponse('An unexpected error occurred.', 500, []);
-            }
+            return $this->apiResponse('Logged in successfully.', 200, ['code' => $code]);
         }
 
         public function linkProvider(LinkProviderRequest $request, string $provider): JsonResponse
         {
-            try {
-                $this->authService->linkProvider($request->user(), $provider, $request->validated());
+            $this->authService->linkProvider($request->user(), $provider, $request->validated());
 
-                return $this->apiResponse('Provider linked successfully.');
-            } catch (ValidationException $e) {
-                throw $e;
-            } catch (\Throwable $e) {
-                Log::error('Provider link failed: '.$e->getMessage());
-
-                return $this->apiResponse('An unexpected error occurred.', 500, []);
-            }
+            return $this->apiResponse('Provider linked successfully.');
         }
 
         public function unlinkProvider(Request $request, string $provider): JsonResponse
         {
-            try {
-                $this->authService->unlinkProvider($request->user(), $provider);
+            $this->authService->unlinkProvider($request->user(), $provider);
 
-                return $this->apiResponse('Provider unlinked successfully.');
-            } catch (ValidationException $e) {
-                throw $e;
-            } catch (\Throwable $e) {
-                Log::error('Provider unlink failed: '.$e->getMessage());
-
-                return $this->apiResponse('An unexpected error occurred.', 500, []);
-            }
+            return $this->apiResponse('Provider unlinked successfully.');
         }
 
 7. Implement the identity resolution and linking in `AuthService`. Socialite resolves the identity only; token issuance stays on the unchanged `issueAuthorizationCode()` mechanics:

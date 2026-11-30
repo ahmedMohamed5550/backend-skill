@@ -50,6 +50,13 @@ set -euo pipefail
 #     and config/rate_limiting.php holds the approved limits (with inert
 #     reserved keys for the future OTP limiters). The AuthTest template
 #     asserts the throttling behavior.
+#   - Centralized exception handling (references/api-standards.md,
+#     Centralized Exception Handling) ships in the scaffold: bootstrap/
+#     app.php delegates every API/OAuth exception to the approved
+#     ApiExceptionHandler template (app/Exceptions), Controllers carry no
+#     try/catch, Services signal business failures with BusinessException,
+#     and the ExceptionHandlingTest feature spec asserts the standardized
+#     envelopes.
 #   - Password reset and email verification (references/authentication.md,
 #     Password Reset and Email Verification) ship in the scaffold as
 #     default Auth module endpoints: the native Password broker (forgot-
@@ -136,6 +143,7 @@ composer create-project laravel/laravel "$PROJECT_PATH" --no-install --no-script
 echo "==> [2/9] Applying approved templates"
 # Laravel 13's skeleton does not ship these directories.
 mkdir -p \
+    "$PROJECT_PATH/app/Exceptions" \
     "$PROJECT_PATH/app/Helpers" \
     "$PROJECT_PATH/app/Traits" \
     "$PROJECT_PATH/app/Http/Middleware" \
@@ -155,6 +163,8 @@ cp "$TEMPLATES_DIR/config/auth.php"                     "$PROJECT_PATH/config/au
 cp "$TEMPLATES_DIR/config/oauth.php"                    "$PROJECT_PATH/config/oauth.php"
 cp "$TEMPLATES_DIR/config/rate_limiting.php"            "$PROJECT_PATH/config/rate_limiting.php"
 cp "$TEMPLATES_DIR/app/Providers/AppServiceProvider.php" "$PROJECT_PATH/app/Providers/AppServiceProvider.php"
+cp "$TEMPLATES_DIR/app/Exceptions/ApiExceptionHandler.php" "$PROJECT_PATH/app/Exceptions/ApiExceptionHandler.php"
+cp "$TEMPLATES_DIR/app/Exceptions/BusinessException.php" "$PROJECT_PATH/app/Exceptions/BusinessException.php"
 cp "$TEMPLATES_DIR/app/Helpers/Helpers.php"             "$PROJECT_PATH/app/Helpers/Helpers.php"
 cp "$TEMPLATES_DIR/app/Traits/ApiResponseTrait.php"     "$PROJECT_PATH/app/Traits/ApiResponseTrait.php"
 cp "$TEMPLATES_DIR/app/Http/Middleware/SetLocale.php"   "$PROJECT_PATH/app/Http/Middleware/SetLocale.php"
@@ -175,6 +185,7 @@ cp "$TEMPLATES_DIR/tests/Feature/V1/AuthTest.php"       "$PROJECT_PATH/tests/Fea
 cp "$TEMPLATES_DIR/tests/Feature/V1/RegisterTest.php"   "$PROJECT_PATH/tests/Feature/V1/RegisterTest.php"
 cp "$TEMPLATES_DIR/tests/Feature/V1/PasswordResetTest.php" "$PROJECT_PATH/tests/Feature/V1/PasswordResetTest.php"
 cp "$TEMPLATES_DIR/tests/Feature/V1/EmailVerificationTest.php" "$PROJECT_PATH/tests/Feature/V1/EmailVerificationTest.php"
+cp "$TEMPLATES_DIR/tests/Feature/V1/ExceptionHandlingTest.php" "$PROJECT_PATH/tests/Feature/V1/ExceptionHandlingTest.php"
 cp "$TEMPLATES_DIR/tests/Feature/V1/DocumentationTest.php" "$PROJECT_PATH/tests/Feature/V1/DocumentationTest.php"
 cp "$TEMPLATES_DIR/database/factories/V1/UserFactory.php" "$PROJECT_PATH/database/factories/V1/UserFactory.php"
 cp "$TEMPLATES_DIR/database/seeders/PassportClientSeeder.php" "$PROJECT_PATH/database/seeders/PassportClientSeeder.php"
@@ -272,14 +283,14 @@ grep -qF "Password::sendResetLink" "$PROJECT_PATH/app/Services/V1/AuthService.ph
 # Email verification (references/authentication.md, Email Verification): the
 # User model implements the native contract, the signed verification.verify
 # route addresses the user by uuid through the VerifyEmail::createUrlUsing()
-# hook in the AppServiceProvider, and bootstrap/app.php renders signed-link
-# rejections.
+# hook in the AppServiceProvider, and the central ApiExceptionHandler renders
+# signed-link rejections.
 grep -qF "implements MustVerifyEmail" "$PROJECT_PATH/app/Models/V1/User.php" \
     && grep -qF "verification.verify" "$PROJECT_PATH/routes/v1/auth.php" \
     && grep -qF "/email/verify/{uuid}/{hash}" "$PROJECT_PATH/routes/v1/auth.php" \
     && grep -qF "middleware('signed')" "$PROJECT_PATH/routes/v1/auth.php" \
     && grep -qF "VerifyEmail::createUrlUsing" "$PROJECT_PATH/app/Providers/AppServiceProvider.php" \
-    && grep -qF "InvalidSignatureException" "$PROJECT_PATH/bootstrap/app.php" \
+    && grep -qF "InvalidSignatureException" "$PROJECT_PATH/app/Exceptions/ApiExceptionHandler.php" \
     && grep -qF "sendEmailVerificationNotification" "$PROJECT_PATH/app/Services/V1/AuthService.php" \
     && grep -qF "markEmailAsVerified" "$PROJECT_PATH/app/Services/V1/AuthService.php" || {
     echo "ERROR: the native email verification feature is not installed (User implements MustVerifyEmail, signed verification.verify route with the uuid parameter, VerifyEmail::createUrlUsing hook, InvalidSignatureException rendering, AuthService verification mechanics)." >&2
@@ -296,6 +307,20 @@ grep -qF "Route::post('/register', 'register')" "$PROJECT_PATH/routes/v1/auth.ph
     && [ -s "$PROJECT_PATH/app/Http/Requests/V1/Auth/RegisterRequest.php" ] \
     && [ -s "$PROJECT_PATH/tests/Feature/V1/RegisterTest.php" ] || {
     echo "ERROR: the default register endpoint is not installed (register route with throttle:auth, AuthController register action, AuthService register with the automatic verification email, RegisterRequest, RegisterTest)." >&2
+    exit 1
+}
+# Centralized exception handling (references/api-standards.md, Centralized
+# Exception Handling): the handler and BusinessException templates are
+# installed, bootstrap/app.php delegates rendering to the handler, the Auth
+# Controller carries no try/catch blocks, and the Auth Service signals
+# business failures with BusinessException.
+grep -qF "ApiExceptionHandler" "$PROJECT_PATH/bootstrap/app.php" \
+    && [ -s "$PROJECT_PATH/app/Exceptions/ApiExceptionHandler.php" ] \
+    && [ -s "$PROJECT_PATH/app/Exceptions/BusinessException.php" ] \
+    && ! grep -qE 'catch ?\(' "$PROJECT_PATH/app/Http/Controllers/V1/AuthController.php" \
+    && grep -qF "throw new BusinessException" "$PROJECT_PATH/app/Services/V1/AuthService.php" \
+    && [ -s "$PROJECT_PATH/tests/Feature/V1/ExceptionHandlingTest.php" ] || {
+    echo "ERROR: centralized exception handling is not installed (bootstrap/app.php render delegation, app/Exceptions/ApiExceptionHandler.php, app/Exceptions/BusinessException.php, try/catch-free AuthController, AuthService BusinessException failures, ExceptionHandlingTest)." >&2
     exit 1
 }
 # Fortify is not part of the approved architecture: Laravel's native

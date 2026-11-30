@@ -53,7 +53,7 @@ The response structure must be:
 - Validation errors must use the same response structure.
 - Exceptions must use the same response structure.
 - Rate-limit rejections (HTTP 429) must use the same response structure and keep the throttle headers (see Rate Limiting).
-- Configure centralized exception and validation handling so responses follow this format even when an exception occurs before reaching a Controller.
+- Configure centralized exception and validation handling through the approved `App\Exceptions\ApiExceptionHandler` so responses follow this format even when an exception occurs before reaching a Controller.
 - Do not return Laravel's default validation or exception JSON structure.
 
 ## Dynamic Response Messages
@@ -112,20 +112,24 @@ The outer `data` field must preserve Laravel's nested paginator structure: `data
 - Every operation that changes database data must run inside `DB::transaction()`.
 - Read-only operations do not require transactions.
 
-## Controller Exception Handling
+## Centralized Exception Handling
 
-- Every Controller action must be wrapped in a try/catch block.
-- Catch exceptions and handle them without exposing internal error details to API users.
-- Log every caught exception using Laravel's Log facade.
-- Include relevant contextual information in the log, such as UUIDs, request identifiers, and relevant entity IDs when available.
-- Return errors using the approved `apiResponse()` method from `ApiResponseTrait`.
-- Never pass `$e->getMessage()`, stack traces, or internal exception details as the third parameter (`data`) of `apiResponse()`.
-- Return a generic, appropriate error message with HTTP status code 500.
-- Keep existing success response messages and response structures unchanged.
-- Handle expected business cases, such as not-found records, using their appropriate HTTP status codes.
-- Do not silently ignore exceptions.
-- Do not expose database queries, SQL errors, file paths, credentials, or internal implementation details in API responses.
-
+- Exceptions and validation errors are handled centrally by the approved `App\Exceptions\ApiExceptionHandler` template, wired through a single render callback in the approved `bootstrap/app.php` template.
+- Controllers must NOT wrap actions in try/catch blocks. Actions delegate to the module Service and return the success envelope; every failure is an exception that propagates to the central handler.
+- Services must NOT return HTTP responses or envelopes. They return domain data (models, collections, scalars) and signal failures by throwing exceptions:
+  - `App\Exceptions\BusinessException` — the approved business-rule failure: a user-facing message (an English literal in the default project; a `messages.*` translation key in a project with explicitly requested additional languages — see `references/localization.md`), HTTP 422 by default, overridable per throw via the constructor's second parameter. The handler renders it as `{message, status_code, data: []}`.
+  - Framework exceptions for framework-owned failures: `ValidationException` for input validation (rendered 422 with field-keyed `data`), `ModelNotFoundException` via `firstOrFail()` for a missing record (rendered 404), native `AuthorizationException` / `abort()` / `HttpException` for HTTP semantics.
+- The handler renders exactly one envelope for every exception on an API or OAuth request:
+  - `ValidationException` → 422, `The provided data is invalid.`, field-keyed errors in `data`.
+  - `BusinessException` → its own message and status (422 default), `data: []`.
+  - `AuthenticationException` → 401, `You are not authorized to perform this action.`
+  - Spatie `UnauthorizedException` → 403, `You are not authorized to perform this action.`
+  - `InvalidSignatureException` → 403, `This verification link is invalid or has expired.`
+  - Any `HttpExceptionInterface` → its own status with a status-mapped message: 401/403 → `You are not authorized to perform this action.`, 404 → `The requested resource was not found.`, 429 → `Too many attempts. Please try again later.` (keeping the `Retry-After` / `X-RateLimit-*` headers); every other status uses the exception message if present, `An unexpected error occurred.` otherwise. The status mapping exists because Laravel prepares exceptions before rendering — a `firstOrFail()` miss arrives as a 404 carrying "No query results for model [...]", and a native `AuthorizationException` arrives as a 403 carrying "This action is unauthorized."; neither internal string may reach the client.
+  - Any unexpected `Throwable` → 500, `An unexpected error occurred.`
+- Unexpected throwables are reported by the framework's exception reporting (logged with the full trace) before the handler renders the generic envelope. Never expose `$e->getMessage()`, stack traces, SQL, file paths, credentials, or internal implementation details in API responses, and never swallow or silently ignore exceptions.
+- In a project with explicitly requested additional languages, every user-facing message in the handler and in `BusinessException` throws becomes a `messages.*` translation-key call backed by the generated `lang/{locale}` files, for both `en` and each requested locale (see `references/localization.md`, Adding Additional Languages).
+- Do not weaken or replace the approved handler; do not add per-Controller exception handling. If a reference conflicts with this section, this section governs exception behavior.
 
 ## Route Naming Convention
 

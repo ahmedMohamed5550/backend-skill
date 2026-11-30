@@ -231,9 +231,15 @@ class EmailVerificationTest extends TestCase
         $user = User::factory()->create(); // already verified
         $token = $this->accessTokenFor($user);
 
+        // The service throws BusinessException for the business rule —
+        // the central exception handler renders the approved envelope:
+        // the localized message, the 422 status_code, and empty data
+        // (references/api-standards.md, Centralized Exception Handling).
         $this->postJson('/api/v1/auth/email/resend', [], ['Authorization' => 'Bearer '.$token])
             ->assertStatus(422)
-            ->assertJsonPath('status_code', 422);
+            ->assertJsonPath('status_code', 422)
+            ->assertJsonPath('message', 'The email address is already verified.')
+            ->assertJsonPath('data', []);
 
         Notification::assertNothingSent();
     }

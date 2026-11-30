@@ -7,7 +7,7 @@
 ## Default Project: No Translation Files
 - The default project contains no `lang` directory and no translation files. Laravel's skeleton ships no `lang/` directory, and the scaffold creates none.
 - The default project must not depend on centralized `__('messages.*')` translation keys. Default API and authentication messages are handled directly in their relevant implementation as English literals:
-  - The central exception handler (`bootstrap/app.php`) renders its envelope messages as English literals (`The provided data is invalid.`, `You are not authorized to perform this action.`, `Too many attempts. Please try again later.`, `The requested resource was not found.`, `An unexpected error occurred.`, and the verification-link message).
+  - The central exception handler (`app/Exceptions/ApiExceptionHandler.php`, wired through `bootstrap/app.php`) renders its envelope messages as English literals (`The provided data is invalid.`, `You are not authorized to perform this action.`, `Too many attempts. Please try again later.`, `The requested resource was not found.`, `An unexpected error occurred.`, and the verification-link message).
   - The Auth module (`AuthService`, `AuthController`) returns its lifecycle messages as English literals (registration, login, logout, password reset, email verification).
   - Controllers and Services use the Dynamic Response Messages convention (`{Module} created successfully.` — see `references/api-standards.md`), which is already plain English.
 - Do not create `lang/en/messages.php`, and do not add any translation file, unless the project requirements explicitly request additional languages.
