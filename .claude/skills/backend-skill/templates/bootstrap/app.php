@@ -1,18 +1,14 @@
 <?php
 
+use App\Exceptions\ApiExceptionHandler;
 use App\Http\Middleware\SetLocale;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Exceptions\InvalidSignatureException;
-use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -74,11 +70,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Default projects carry no translation files: the envelope messages
-        // are English literals handled here directly
-        // (references/localization.md). When the project requirements
-        // explicitly request additional languages, these literals become
-        // translation-key calls backed by lang/{locale}/messages.php.
         // The throttled /oauth/token endpoint lives outside the api/v1
         // prefix; its exceptions (most importantly the 429 rate-limit
         // response) must render as JSON for API clients exactly like the
@@ -88,90 +79,22 @@ return Application::configure(basePath: dirname(__DIR__))
                 $request->is('api/*') || $request->is('oauth/*') || $request->expectsJson()
         );
 
-        $exceptions->render(function (ValidationException $exception, Request $request) {
-            if (! ($request->is('api/*') || $request->is('oauth/*') || $request->expectsJson())) {
-                return null;
-            }
-
-            return response()->json([
-                'message' => 'The provided data is invalid.',
-                'status_code' => 422,
-                'data' => $exception->errors(),
-            ], 422);
-        });
-
-        $exceptions->render(function (AuthenticationException $exception, Request $request) {
-            if (! ($request->is('api/*') || $request->is('oauth/*') || $request->expectsJson())) {
-                return null;
-            }
-
-            return response()->json([
-                'message' => 'You are not authorized to perform this action.',
-                'status_code' => 401,
-                'data' => [],
-            ], 401);
-        });
-
-        $exceptions->render(function (UnauthorizedException $exception, Request $request) {
-            if (! ($request->is('api/*') || $request->is('oauth/*') || $request->expectsJson())) {
-                return null;
-            }
-
-            return response()->json([
-                'message' => 'You are not authorized to perform this action.',
-                'status_code' => 403,
-                'data' => [],
-            ], 403);
-        });
-
-        // Signed-URL rejections (references/authentication.md, Email
-        // Verification): the ValidateSignature middleware on the
-        // verification route throws InvalidSignatureException for an
-        // expired (60 minutes) or tampered verification link. The native
-        // exception's English message must not leak; the approved envelope
-        // with the verification-link message answers instead.
-        $exceptions->render(function (InvalidSignatureException $exception, Request $request) {
-            if (! ($request->is('api/*') || $request->is('oauth/*') || $request->expectsJson())) {
-                return null;
-            }
-
-            return response()->json([
-                'message' => 'This verification link is invalid or has expired.',
-                'status_code' => 403,
-                'data' => [],
-            ], 403);
-        });
-
+        // Centralized exception rendering (references/api-standards.md,
+        // Centralized Exception Handling): every exception raised on an
+        // API or OAuth request is classified and rendered as the one
+        // approved envelope by the approved ApiExceptionHandler
+        // (app/Exceptions/ApiExceptionHandler.php) — validation,
+        // authentication, authorization (Spatie and the framework's
+        // prepared AuthorizationException), invalid signed links,
+        // BusinessException business failures, HTTP exceptions (keeping
+        // the throttle headers), and unexpected throwables. Controllers
+        // never wrap actions in try/catch and Services never return HTTP
+        // responses — exceptions simply propagate here. The closure
+        // resolves the handler from the container so the handler class
+        // stays container-managed; returning null keeps Laravel's default
+        // rendering for a non-API request.
         $exceptions->render(function (Throwable $exception, Request $request) {
-            if (! ($request->is('api/*') || $request->is('oauth/*') || $request->expectsJson())) {
-                return null;
-            }
-
-            if ($exception instanceof HttpExceptionInterface) {
-                $statusCode = $exception->getStatusCode();
-
-                // Rate-limit rejections (HTTP 429 from the throttle
-                // middleware, references/api-standards.md, Rate Limiting)
-                // answer with the rate-limit message, and their throttle
-                // headers (Retry-After, X-RateLimit-*) must reach
-                // the client so it knows when to retry. getHeaders() returns
-                // an empty array for every other HttpException.
-                $message = $statusCode === 429
-                    ? 'Too many attempts. Please try again later.'
-                    : ($exception->getMessage() ?: 'The requested resource was not found.');
-
-                return response()->json([
-                    'message' => $message,
-                    'status_code' => $statusCode,
-                    'data' => [],
-                ], $statusCode)->withHeaders($exception->getHeaders());
-            }
-
-            return response()->json([
-                'message' => 'An unexpected error occurred.',
-                'status_code' => 500,
-                'data' => [],
-            ], 500);
+            return app(ApiExceptionHandler::class)->render($exception, $request);
         });
     })
     ->create();

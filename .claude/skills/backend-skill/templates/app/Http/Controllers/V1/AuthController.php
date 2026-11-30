@@ -9,12 +9,8 @@ use App\Http\Requests\V1\Auth\RegisterRequest;
 use App\Http\Requests\V1\Auth\ResetPasswordRequest;
 use App\Services\V1\AuthService;
 use App\Traits\ApiResponseTrait;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * @OA\Info(
@@ -80,9 +76,7 @@ class AuthController extends Controller
 {
     use ApiResponseTrait;
 
-    public function __construct(protected AuthService $authService)
-    {
-    }
+    public function __construct(protected AuthService $authService) {}
 
     /**
      * Register a new user and send the verification email.
@@ -133,22 +127,14 @@ class AuthController extends Controller
      */
     public function register(RegisterRequest $request): JsonResponse
     {
-        try {
-            $user = $this->authService->register($request->validated());
+        $user = $this->authService->register($request->validated());
 
-            return $this->apiResponse('Account registered successfully. A verification email has been sent to your email address.', 201, [
-                'uuid' => $user->uuid,
-                'name' => $user->name,
-                'email' => $user->email,
-                'email_verified_at' => $user->email_verified_at?->toISOString(),
-            ]);
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (\Throwable $e) {
-            Log::error('Registration failed: '.$e->getMessage());
-
-            return $this->apiResponse('An unexpected error occurred.', 500, []);
-        }
+        return $this->apiResponse('Account registered successfully. A verification email has been sent to your email address.', 201, [
+            'uuid' => $user->uuid,
+            'name' => $user->name,
+            'email' => $user->email,
+            'email_verified_at' => $user->email_verified_at?->toISOString(),
+        ]);
     }
 
     /**
@@ -199,19 +185,11 @@ class AuthController extends Controller
      */
     public function login(LoginRequest $request): JsonResponse
     {
-        try {
-            $code = $this->authService->login($request->validated());
+        $code = $this->authService->login($request->validated());
 
-            return $this->apiResponse('Logged in successfully.', 200, [
-                'code' => $code,
-            ]);
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (\Throwable $e) {
-            Log::error('Login failed: '.$e->getMessage());
-
-            return $this->apiResponse('An unexpected error occurred.', 500, []);
-        }
+        return $this->apiResponse('Logged in successfully.', 200, [
+            'code' => $code,
+        ]);
     }
 
     /**
@@ -241,15 +219,9 @@ class AuthController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
-        try {
-            $this->authService->logout($request->user());
+        $this->authService->logout($request->user());
 
-            return $this->apiResponse('Logged out successfully.');
-        } catch (\Throwable $e) {
-            Log::error('Logout failed: '.$e->getMessage());
-
-            return $this->apiResponse('An unexpected error occurred.', 500, []);
-        }
+        return $this->apiResponse('Logged out successfully.');
     }
 
     /**
@@ -288,18 +260,12 @@ class AuthController extends Controller
      */
     public function me(Request $request): JsonResponse
     {
-        try {
-            return $this->apiResponse('User retrieved successfully.', 200, [
-                'uuid' => $request->user()->uuid,
-                'name' => $request->user()->name,
-                'email' => $request->user()->email,
-                'email_verified_at' => $request->user()->email_verified_at?->toISOString(),
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('Profile retrieval failed: '.$e->getMessage());
-
-            return $this->apiResponse('An unexpected error occurred.', 500, []);
-        }
+        return $this->apiResponse('User retrieved successfully.', 200, [
+            'uuid' => $request->user()->uuid,
+            'name' => $request->user()->name,
+            'email' => $request->user()->email,
+            'email_verified_at' => $request->user()->email_verified_at?->toISOString(),
+        ]);
     }
 
     /**
@@ -339,22 +305,9 @@ class AuthController extends Controller
      */
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
     {
-        try {
-            $this->authService->sendPasswordResetLink($request->validated());
+        $this->authService->sendPasswordResetLink($request->validated());
 
-            return $this->apiResponse('If the email address is registered, a password reset link has been sent to it.', 200, []);
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (HttpExceptionInterface $e) {
-            // The native broker throttle (429, references/authentication.md,
-            // Password Reset): rendered by the central exception handler,
-            // which keeps the envelope and the Retry-After header.
-            throw $e;
-        } catch (\Throwable $e) {
-            Log::error('Password reset link request failed: '.$e->getMessage());
-
-            return $this->apiResponse('An unexpected error occurred.', 500, []);
-        }
+        return $this->apiResponse('If the email address is registered, a password reset link has been sent to it.', 200, []);
     }
 
     /**
@@ -397,17 +350,9 @@ class AuthController extends Controller
      */
     public function resetPassword(ResetPasswordRequest $request): JsonResponse
     {
-        try {
-            $this->authService->resetPassword($request->validated());
+        $this->authService->resetPassword($request->validated());
 
-            return $this->apiResponse('The password has been reset successfully.', 200, []);
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (\Throwable $e) {
-            Log::error('Password reset failed: '.$e->getMessage());
-
-            return $this->apiResponse('An unexpected error occurred.', 500, []);
-        }
+        return $this->apiResponse('The password has been reset successfully.', 200, []);
     }
 
     /**
@@ -471,19 +416,9 @@ class AuthController extends Controller
      */
     public function verifyEmail(Request $request, string $uuid, string $hash): JsonResponse
     {
-        try {
-            $this->authService->verifyEmail($uuid, $hash);
+        $this->authService->verifyEmail($uuid, $hash);
 
-            return $this->apiResponse('The email address has been verified successfully.', 200, []);
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (ModelNotFoundException) {
-            return $this->apiResponse('The requested resource was not found.', 404, []);
-        } catch (\Throwable $e) {
-            Log::error('Email verification failed: '.$e->getMessage());
-
-            return $this->apiResponse('An unexpected error occurred.', 500, []);
-        }
+        return $this->apiResponse('The email address has been verified successfully.', 200, []);
     }
 
     /**
@@ -515,16 +450,8 @@ class AuthController extends Controller
      */
     public function resendVerificationEmail(Request $request): JsonResponse
     {
-        try {
-            $this->authService->resendVerificationEmail($request->user());
+        $this->authService->resendVerificationEmail($request->user());
 
-            return $this->apiResponse('Verification email sent successfully.', 200, []);
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (\Throwable $e) {
-            Log::error('Verification email resend failed: '.$e->getMessage());
-
-            return $this->apiResponse('An unexpected error occurred.', 500, []);
-        }
+        return $this->apiResponse('Verification email sent successfully.', 200, []);
     }
 }

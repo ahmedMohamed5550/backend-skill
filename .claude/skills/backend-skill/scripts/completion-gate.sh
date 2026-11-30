@@ -53,7 +53,9 @@ set -uo pipefail
 #                            Passport route table (only
 #                            POST /oauth/token registered), the approved rate
 #                            limiters (references/api-standards.md, Rate
-#                            Limiting), route-level auth:api
+#                            Limiting), the centralized exception handling
+#                            (references/api-standards.md, Centralized
+#                            Exception Handling), route-level auth:api
 #                            middleware placement, README without unresolved
 #                            placeholders)
 #   CHECK 08 tests        -> criterion 6 (complete required test suite passes)
@@ -433,8 +435,23 @@ grep -qF "sendEmailVerificationNotification" "$PROJECT_PATH/app/Services/V1/Auth
     fail "CHECK 07" "AuthService.php does not implement the email verification through Laravel's native MustVerifyEmail mechanics."
     STANDARDS_OK=0
 }
-grep -qF "InvalidSignatureException" "$PROJECT_PATH/bootstrap/app.php" || {
-    fail "CHECK 07" "bootstrap/app.php does not render InvalidSignatureException as the approved envelope; expired or tampered verification links leak the native English message."
+grep -qF "InvalidSignatureException" "$PROJECT_PATH/app/Exceptions/ApiExceptionHandler.php" || {
+    fail "CHECK 07" "app/Exceptions/ApiExceptionHandler.php does not render InvalidSignatureException as the approved envelope; expired or tampered verification links leak the native English message."
+    STANDARDS_OK=0
+}
+# Centralized exception handling (references/api-standards.md, Centralized
+# Exception Handling): the approved handler and BusinessException templates
+# are installed, bootstrap/app.php delegates every API/OAuth exception to
+# the handler, generated Controllers carry no try/catch, the Auth Service
+# signals business failures with BusinessException, and the exception
+# handling spec ships with the scaffold.
+[ -s "$PROJECT_PATH/app/Exceptions/ApiExceptionHandler.php" ] \
+    && [ -s "$PROJECT_PATH/app/Exceptions/BusinessException.php" ] \
+    && grep -qF "ApiExceptionHandler" "$PROJECT_PATH/bootstrap/app.php" \
+    && ! grep -qE 'catch ?\(' "$PROJECT_PATH/app/Http/Controllers/V1/AuthController.php" \
+    && grep -qF "throw new BusinessException" "$PROJECT_PATH/app/Services/V1/AuthService.php" \
+    && [ -s "$PROJECT_PATH/tests/Feature/V1/ExceptionHandlingTest.php" ] || {
+    fail "CHECK 07" "centralized exception handling is not installed (app/Exceptions/ApiExceptionHandler.php, app/Exceptions/BusinessException.php, bootstrap/app.php render delegation, try/catch-free AuthController, AuthService BusinessException failures, ExceptionHandlingTest)."
     STANDARDS_OK=0
 }
 # Fortify is not part of the approved architecture (references/
@@ -449,12 +466,14 @@ if test -f "$PROJECT_PATH/config/fortify.php" \
     fail "CHECK 07" "Fortify is not part of the approved architecture: laravel/fortify must be absent from composer.json and config/fortify.php must not exist (Features::emailVerification hijacks the verification.verify route name and breaks every emailed verification link)."
     STANDARDS_OK=0
 fi
-# The registration, password reset, and email verification feature specs
-# ship with the scaffold (references/testing.md §9).
+# The registration, password reset, email verification, and centralized
+# exception handling feature specs ship with the scaffold
+# (references/testing.md §9).
 for AUTH_FLOW_TEST in \
     "$PROJECT_PATH/tests/Feature/V1/RegisterTest.php" \
     "$PROJECT_PATH/tests/Feature/V1/PasswordResetTest.php" \
-    "$PROJECT_PATH/tests/Feature/V1/EmailVerificationTest.php"
+    "$PROJECT_PATH/tests/Feature/V1/EmailVerificationTest.php" \
+    "$PROJECT_PATH/tests/Feature/V1/ExceptionHandlingTest.php"
 do
     if [ ! -s "$AUTH_FLOW_TEST" ]; then
         fail "CHECK 07" "authentication flow test file is missing or empty: ${AUTH_FLOW_TEST#$PROJECT_PATH/}"
@@ -587,7 +606,7 @@ if grep -q '{{' "$PROJECT_PATH/README.md" 2>/dev/null; then
     fail "CHECK 07" "README.md still contains unresolved {{...}} placeholders."
     STANDARDS_OK=0
 fi
-[ "$STANDARDS_OK" -eq 1 ] && pass "single V1 User model/factory in place, auth and permission configs approved, token lifecycle files and OAuth client contract in place, default register endpoint with the automatic verification email installed, native password reset and uuid-based email verification features installed, Passport route hardening contract (only POST /oauth/token registered), approved rate limiters configured (throttleApi baseline, throttle:auth login and register, throttle:password_reset, throttle:email_resend, config/rate_limiting.php), route-level auth:api placement, README has no unresolved placeholders"
+[ "$STANDARDS_OK" -eq 1 ] && pass "single V1 User model/factory in place, auth and permission configs approved, token lifecycle files and OAuth client contract in place, default register endpoint with the automatic verification email installed, native password reset and uuid-based email verification features installed, Passport route hardening contract (only POST /oauth/token registered), approved rate limiters configured (throttleApi baseline, throttle:auth login and register, throttle:password_reset, throttle:email_resend, config/rate_limiting.php), centralized exception handling installed (ApiExceptionHandler + BusinessException, try/catch-free AuthController), route-level auth:api placement, README has no unresolved placeholders"
 
 echo "---- CHECK 08 tests: complete required test suite"
 # Sequential run (references/testing.md 14): tests share one MySQL test

@@ -484,7 +484,9 @@ Never return a different JSON response structure.
 
 The approved response structure and its field rules are specified in `references/api-standards.md` (API Response Structure).
 
-Exceptions and validation errors must be handled centrally and converted to the same response structure.
+Exceptions and validation errors are handled centrally by the approved `App\Exceptions\ApiExceptionHandler` template, wired through a single render callback in the approved `bootstrap/app.php` template; they are converted to the same response structure (see `references/api-standards.md`, Centralized Exception Handling).
+
+Controllers never wrap actions in try/catch blocks: an action delegates to its module Service and returns the success envelope, and every failure propagates to the central handler as an exception. Services never return HTTP responses: expected business failures throw `App\Exceptions\BusinessException` (a user-facing message, HTTP 422 by default; see `references/api-standards.md`, Centralized Exception Handling).
 
 Rate-limit rejections (HTTP 429) use the same response structure through the central exception handler and keep the throttle headers (`Retry-After`, `X-RateLimit-*`); see Rate Limiting under Authentication and `references/api-standards.md`.
 
@@ -656,13 +658,14 @@ Follow `references/authentication.md` for the complete authorization implementat
 
 Use the approved Laravel configuration templates.
 
-- Use the approved `bootstrap/app.php` template.
+- Use the approved `bootstrap/app.php` template. It enables the `api` baseline limiter on the api middleware group through `$middleware->throttleApi()`, and its exception rendering delegates every API and OAuth exception to the approved `App\Exceptions\ApiExceptionHandler` through a single render callback (see `references/api-standards.md`, Centralized Exception Handling).
+- Use the approved `app/Exceptions/ApiExceptionHandler.php` and `app/Exceptions/BusinessException.php` templates: the central handler classifies validation, authentication, authorization, invalid-signed-link, business, HTTP, and unexpected exceptions into the one approved envelope; never add per-Controller exception handling.
 - Use the approved `bootstrap/providers.php` template.
 - Use the approved `config/app.php` template.
 - Use the approved `config/auth.php` template. It sets the default authentication guard to `api` and defines the `api` guard with the `passport` driver on the `users` provider; the scaffold installs it over the Laravel skeleton file.
 - Use the approved `config/oauth.php` template and the approved `AppServiceProvider` template: they configure the OAuth token lifetimes consumed by `Passport::tokensExpireIn()` and `Passport::refreshTokensExpireIn()` (see `references/authentication.md`, Token Lifecycle); the scaffold installs both.
 - Use the approved `config/rate_limiting.php` template: it holds the approved `api`, `auth`, `password_reset`, and `email_resend` limits consumed by the rate limiters defined in the approved `AppServiceProvider` template, plus the reserved keys for the future OTP limiters (see Rate Limiting under Authentication); the scaffold installs it and writes the default `RATE_LIMIT_*` variables into `.env`.
-- The approved `bootstrap/app.php` template enables the `api` baseline limiter on the api middleware group through `$middleware->throttleApi()` and renders rate-limit rejections as the approved 429 envelope with their throttle headers.
+- The approved `bootstrap/app.php` template enables the `api` baseline limiter on the api middleware group through `$middleware->throttleApi()`; the approved `ApiExceptionHandler` renders rate-limit rejections as the approved 429 envelope with their throttle headers.
 - The scaffold points the Spatie-published `config/permission.php` at the extended `App\Models\V1\Permission` and `App\Models\V1\Role` models (see Mandatory Authorization) and installs both models from the approved templates. Do not change these references to the vendor models.
 - Preserve Laravel's default required files unless a specific approved template replaces them.
 - Do not add custom Service Providers or aliases unless explicitly approved.
@@ -727,6 +730,8 @@ Templates the scaffold copies automatically (do not copy them manually):
 - `templates/config/oauth.php`
 - `templates/config/rate_limiting.php`
 - `templates/app/Providers/AppServiceProvider.php`
+- `templates/app/Exceptions/ApiExceptionHandler.php`
+- `templates/app/Exceptions/BusinessException.php`
 - `templates/app/Helpers/Helpers.php`
 - `templates/app/Traits/ApiResponseTrait.php`
 - `templates/app/Http/Middleware/SetLocale.php`
@@ -751,6 +756,7 @@ Templates the scaffold copies automatically (do not copy them manually):
 - `templates/tests/Feature/V1/RegisterTest.php`
 - `templates/tests/Feature/V1/PasswordResetTest.php`
 - `templates/tests/Feature/V1/EmailVerificationTest.php`
+- `templates/tests/Feature/V1/ExceptionHandlingTest.php`
 - `templates/tests/Feature/V1/DocumentationTest.php`
 - `templates/README.md`
 
@@ -801,6 +807,7 @@ After creating the standardized foundation:
 - Verify the default Register endpoint: the public `register` route with `throttle:auth` exists, `RegisterRequest` validates the input with the `unique:users` email rule, `AuthService::register()` creates the user inside `DB::transaction()` and calls the native `sendEmailVerificationNotification()` after the commit, and the scaffold-installed `tests/Feature/V1/RegisterTest.php` passes (see `references/authentication.md`, Registration).
 - Verify the native email verification lifecycle: `app/Models/V1/User.php` implements `MustVerifyEmail`, the signed `verification.verify` route with the `signed` middleware uses the `{uuid}` parameter (Route, Controller, and Service all resolve the user by uuid), `VerifyEmail::createUrlUsing()` is registered in the `AppServiceProvider` so the emailed links carry the uuid, `InvalidSignatureException` is rendered by the central handler, `laravel/fortify` is absent from `composer.json` and no `config/fortify.php` exists (Fortify is not part of the approved architecture; a second `verification.verify` route would hijack every emailed verification link), and the scaffold-installed `tests/Feature/V1/EmailVerificationTest.php` passes (see `references/authentication.md`, Email Verification).
 - Verify the public authentication configuration: `docs/API_DOCUMENTATION.md` starts with the Public Authentication Configuration section (first line `## Public Authentication Configuration`) whose `client_id` and `redirect_uri` match the seeded First Party PKCE Client in the database, plus `code_challenge_method: S256` and no secret; the `DocumentationController` rebuilds that leading section from the database at request time so the response carries the runtime values; and the scaffold-installed `tests/Feature/V1/DocumentationTest.php` passes.
+- Verify the centralized exception handling: `bootstrap/app.php` renders every API and OAuth exception through the approved `App\Exceptions\ApiExceptionHandler` via a single render callback, `app/Exceptions/ApiExceptionHandler.php` and `app/Exceptions/BusinessException.php` exist from the approved templates, generated Controllers contain no try/catch blocks, Services throw `BusinessException` for business failures instead of returning HTTP responses, and the scaffold-installed `tests/Feature/V1/ExceptionHandlingTest.php` passes (see `references/api-standards.md`, Centralized Exception Handling).
 - Verify the rate limiting: `bootstrap/app.php` enables `throttleApi()`, the `AppServiceProvider` defines the `api`, `auth`, `password_reset`, and `email_resend` limiters, `config/rate_limiting.php` is installed with the approved keys, the login and register routes carry `throttle:auth`, the reset routes carry `throttle:password_reset`, the resend route carries `throttle:email_resend`, and the rate-limiting tests in `tests/Feature/V1/AuthTest.php`, `RegisterTest.php`, `PasswordResetTest.php`, and `EmailVerificationTest.php` pass (see `references/api-standards.md`, Rate Limiting).
 - Verify the authorization configuration: `config/permission.php` imports and references `App\Models\V1\Role` and `App\Models\V1\Permission`, and both model files exist in `app/Models/V1`.
 - Verify the approved middleware and locale configuration.
@@ -853,6 +860,8 @@ If anything is incomplete or failing, the project MUST remain `BLOCKED`:
 - Never invent business requirements.
 - Never invent architecture or additional layers.
 - Never create extra Controllers or Services without approval.
+- Never wrap Controller actions in try/catch blocks: every failure is an exception that propagates to the central `ApiExceptionHandler` (see `references/api-standards.md`, Centralized Exception Handling).
+- Never return HTTP responses or envelopes from a Service: signal business failures by throwing `App\Exceptions\BusinessException`, and leave rendering to the central handler.
 - Never apply authentication middleware (`auth:api`) inside a Controller constructor; apply it at the module route group level in the module's route file.
 - Never use SoftDeletes.
 - Never use database ENUM columns.

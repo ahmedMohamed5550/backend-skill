@@ -60,34 +60,34 @@ class DocumentationController extends Controller
      */
     public function show(): Response|JsonResponse
     {
-        try {
-            $path = base_path('docs/API_DOCUMENTATION.md');
+        $path = base_path('docs/API_DOCUMENTATION.md');
 
-            if (! is_file($path)) {
-                return $this->apiResponse('The requested resource was not found.', 404);
-            }
-
-            $documentation = file_get_contents($path);
-
-            if ($documentation === false) {
-                throw new RuntimeException('docs/API_DOCUMENTATION.md is not readable.');
-            }
-
-            // The generated file starts with the configuration section; the
-            // leading section is rebuilt from the database so the response
-            // always carries the runtime values, and the file's generation-
-            // time copy of the section is stripped first so it is never
-            // served twice.
-            return response(
-                $this->publicAuthenticationSection().$this->documentationBody($documentation),
-                200,
-                ['Content-Type' => 'text/markdown; charset=utf-8'],
-            );
-        } catch (\Throwable $exception) {
-            Log::error('Failed to serve API documentation.', ['error' => $exception->getMessage()]);
-
-            return $this->apiResponse('An unexpected error occurred.', 500);
+        if (! is_file($path)) {
+            return $this->apiResponse('The requested resource was not found.', 404);
         }
+
+        $documentation = file_get_contents($path);
+
+        if ($documentation === false) {
+            // Unexpected failure: propagates to the central
+            // ApiExceptionHandler, which reports it (logged with the full
+            // trace) and renders the approved generic 500 envelope —
+            // the internal detail never reaches the client
+            // (references/api-standards.md, Centralized Exception
+            // Handling).
+            throw new RuntimeException('docs/API_DOCUMENTATION.md is not readable.');
+        }
+
+        // The generated file starts with the configuration section; the
+        // leading section is rebuilt from the database so the response
+        // always carries the runtime values, and the file's generation-
+        // time copy of the section is stripped first so it is never
+        // served twice.
+        return response(
+            $this->publicAuthenticationSection().$this->documentationBody($documentation),
+            200,
+            ['Content-Type' => 'text/markdown; charset=utf-8'],
+        );
     }
 
     /**
