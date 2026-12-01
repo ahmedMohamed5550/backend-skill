@@ -26,6 +26,12 @@ When asked to create a new backend project:
 5. Do not start implementing business features before completing the base setup.
 6. Verify that the generated project follows all approved standards.
 
+## README Synchronization
+
+- The root `README.md` documents the Backend Skill's actual implementation: its components, architecture, workflow, agents, scripts, references, templates, and their responsibilities.
+- Whenever any Backend Skill file, component, workflow, architecture, agent, script, reference, template, or behavior is added, modified, removed, or reorganized, update the README in the same task — automatically, without waiting for the user to request it.
+- Keep the README synchronized with the actual implementation only. Never document temporary experiment artifacts or planned features.
+
 ## Important
 The Backend Skill is the source of truth for backend implementation standards.
 
