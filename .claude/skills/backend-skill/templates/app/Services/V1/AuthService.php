@@ -3,7 +3,7 @@
 namespace App\Services\V1;
 
 use App\Exceptions\BusinessException;
-use App\Models\V1\User;
+use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;

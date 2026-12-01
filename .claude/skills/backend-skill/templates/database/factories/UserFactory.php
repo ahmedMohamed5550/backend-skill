@@ -1,19 +1,18 @@
 <?php
 
-namespace Database\Factories\V1;
+namespace Database\Factories;
 
-use App\Models\V1\User;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * Factory for the V1 User model.
+ * Factory for the User model.
  *
- * Project models live in App\Models\V1, so project factories MUST live in
- * database/factories/V1 with the Database\Factories\V1 namespace — Laravel's
- * HasFactory convention resolves App\Models\V1\{Model} to
- * Database\Factories\V1\{Model}Factory.
+ * Project factories live directly in database/factories with the
+ * Database\Factories namespace — Laravel's HasFactory convention resolves
+ * App\Models\{Model} to Database\Factories\{Model}Factory.
  *
  * Never set `uuid` here: the Model's `creating` hook generates it.
  */
@@ -22,7 +21,7 @@ class UserFactory extends Factory
     /**
      * The name of the factory's corresponding model.
      *
-     * @var class-string<\App\Models\V1\User>
+     * @var class-string<\App\Models\User>
      */
     protected $model = User::class;
 

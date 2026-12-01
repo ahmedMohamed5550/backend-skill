@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\V1;
 
-use App\Models\V1\User;
+use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;

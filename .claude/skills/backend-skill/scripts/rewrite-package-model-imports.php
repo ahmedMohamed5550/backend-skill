@@ -1,25 +1,26 @@
 <?php
 
 /**
- * Backend Skill scaffold helper: rewrites V1 model imports and package
- * configuration references in a freshly scaffolded project.
+ * Backend Skill scaffold helper: rewrites vendor package model imports and
+ * prepares the skeleton DatabaseSeeder in a freshly scaffolded project.
  *
  * Called by scripts/scaffold.sh (twice: once after template application,
  * once after the Spatie vendor:publish step). Idempotent: replacing
  * already-replaced strings is a no-op, so calling it again is safe.
  *
  * Why PHP instead of sed: the backslash-rich patterns sed would need
- * (App\Models\V1\...) are shell-escape fragile across environments; PHP
- * string literals here have no shell layer to pass through.
+ * (App\Models\..., Spatie\Permission\Models\...) are shell-escape fragile
+ * across environments; PHP string literals here have no shell layer to
+ * pass through.
  *
  * Usage:
- *   php rewrite-v1-imports.php <project-path>
+ *   php rewrite-package-model-imports.php <project-path>
  *
  * Exit codes: 0 all rewrites verified, 1 a rewrite failed verification.
  */
 
 if ($argc < 2) {
-    fwrite(STDERR, "ERROR: usage: php rewrite-v1-imports.php <project-path>\n");
+    fwrite(STDERR, "ERROR: usage: php rewrite-package-model-imports.php <project-path>\n");
     exit(1);
 }
 
@@ -58,16 +59,17 @@ function rewriteFile(string $file, array $replacements, array $mustContain, arra
     return '';
 }
 
-// --- 1. DatabaseSeeder: repoint the skeleton User import at the V1 model,
-//        re-enable model events, and register the Passport client seeder ---
-// Three lifecycle-required transformations of the skeleton file:
-//   a. App\Models\User -> App\Models\V1\User (the single V1 User model).
-//   b. Remove WithoutModelEvents: the trait suppresses Eloquent events, so
-//      the V1 User's `creating` hook never fires and seeded users are
+// --- 1. DatabaseSeeder: re-enable model events and register the Passport
+//        client seeder ---
+// Two lifecycle-required transformations of the skeleton file (the
+// skeleton's `use App\Models\User;` import already matches the approved
+// single User model location, so no import rewrite is needed):
+//   a. Remove WithoutModelEvents: the trait suppresses Eloquent events, so
+//      the User model's `creating` hook never fires and seeded users are
 //      inserted without their required uuid (MySQL error 1364). It also
 //      breaks the scaffold-installed AuthTest, which bootstraps through
 //      RefreshDatabase + seeding in the test database.
-//   c. Register PassportClientSeeder: it is the single authoritative
+//   b. Register PassportClientSeeder: it is the single authoritative
 //      creator of the personal access client AND the public First Party
 //      PKCE Client (references/authentication.md, Token Lifecycle), and the
 //      lifecycle tests resolve the PKCE client through it (both the main
@@ -90,18 +92,17 @@ if (file_exists($databaseSeeder)) {
 $result = rewriteFile(
     $databaseSeeder,
     [
-        'use App\Models\User;' => 'use App\Models\V1\User;',
         "use Illuminate\Database\Console\Seeds\WithoutModelEvents;\n" => '',
         "    use WithoutModelEvents;\n\n" => '',
     ],
-    ['use App\Models\V1\User;', 'PassportClientSeeder::class'],
-    ['use App\Models\User;', 'WithoutModelEvents']
+    ['use App\Models\User;', 'PassportClientSeeder::class'],
+    ['WithoutModelEvents']
 );
 if ($result !== '') {
     $failures[] = $result;
 }
 
-// --- 2. config/permission.php: point Spatie at the App\Models\V1 models ---
+// --- 2. config/permission.php: point Spatie at the extended App\Models models ---
 // The file exists only after the Spatie vendor:publish step; skip silently
 // before that (the scaffold calls this helper again after publishing).
 $permissionConfig = $projectPath.'/config/permission.php';
@@ -112,26 +113,26 @@ if (file_exists($permissionConfig)) {
         "use Spatie\\Permission\\Models\\Permission;\n".
         "use Spatie\\Permission\\Models\\Role;";
     $approvedImportBlock =
-        "use App\\Models\\V1\\Permission;\n".
-        "use App\\Models\\V1\\Role;\n".
+        "use App\\Models\\Permission;\n".
+        "use App\\Models\\Role;\n".
         "use Spatie\\Permission\\DefaultTeamResolver;";
 
     // Per-line fallbacks for other Spatie 6.x import orderings, plus the
     // inline FQCN forms should a future version stop shipping imports.
     $replacements = [
         $spatieImportBlock => $approvedImportBlock,
-        'use Spatie\\Permission\\Models\\Permission;' => 'use App\\Models\\V1\\Permission;',
-        'use Spatie\\Permission\\Models\\Role;' => 'use App\\Models\\V1\\Role;',
-        "'permission' => \\Spatie\\Permission\\Models\\Permission::class," => "'permission' => App\\Models\\V1\\Permission::class,",
-        "'role' => \\Spatie\\Permission\\Models\\Role::class," => "'role' => App\\Models\\V1\\Role::class,",
+        'use Spatie\\Permission\\Models\\Permission;' => 'use App\\Models\\Permission;',
+        'use Spatie\\Permission\\Models\\Role;' => 'use App\\Models\\Role;',
+        "'permission' => \\Spatie\\Permission\\Models\\Permission::class," => "'permission' => App\\Models\\Permission::class,",
+        "'role' => \\Spatie\\Permission\\Models\\Role::class," => "'role' => App\\Models\\Role::class,",
     ];
 
     $result = rewriteFile(
         $permissionConfig,
         $replacements,
         [
-            'use App\\Models\\V1\\Permission;',
-            'use App\\Models\\V1\\Role;',
+            'use App\\Models\\Permission;',
+            'use App\\Models\\Role;',
             "'permission' => Permission::class,",
             "'role' => Role::class,",
         ],
@@ -148,7 +149,7 @@ if (file_exists($permissionConfig)) {
 }
 
 if ($failures !== []) {
-    fwrite(STDERR, "ERROR: rewrite-v1-imports.php failed:\n");
+    fwrite(STDERR, "ERROR: rewrite-package-model-imports.php failed:\n");
     foreach ($failures as $failure) {
         fwrite(STDERR, "  - {$failure}\n");
     }

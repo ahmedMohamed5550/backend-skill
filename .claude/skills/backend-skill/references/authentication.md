@@ -206,7 +206,7 @@ The scaffold never installs or copies anything Social Login related, and `templa
 2. Copy the optional templates, inspecting every target file first and never silently overwriting an existing file (see SKILL.md, Mandatory Templates):
    - `templates/config/social.php` → `config/social.php`
    - `templates/database/migrations/2024_01_01_000001_create_social_accounts_table.php` → `database/migrations/`, renamed with the current timestamp
-   - `templates/app/Models/V1/SocialAccount.php` → `app/Models/V1/SocialAccount.php`
+   - `templates/app/Models/SocialAccount.php` → `app/Models/SocialAccount.php`
    - `templates/app/Http/Requests/V1/Auth/SocialLoginRequest.php` → `app/Http/Requests/V1/Auth/SocialLoginRequest.php`
    - `templates/app/Http/Requests/V1/Auth/LinkProviderRequest.php` → `app/Http/Requests/V1/Auth/LinkProviderRequest.php`
    - `templates/tests/Feature/V1/SocialLoginTest.php` → `tests/Feature/V1/SocialLoginTest.php` (adapted in step 10)
@@ -467,7 +467,7 @@ The OAuth clients are created by seeding, not by artisan commands:
 Additional rules:
 
 - `scripts/scaffold.sh` implements this sequence automatically (migrations, keys, conditional seeding).
-- The authentication identity is the single `App\Models\V1\User` model: the scaffold installs it from the approved template (UUID hook, Passport `HasApiTokens`, Spatie `HasRoles`), removes the skeleton's default `app/Models/User.php` and `database/factories/UserFactory.php`, and installs `config/auth.php` from the approved template so the users provider resolves `App\Models\V1\User`. The Passport `api` guard, Spatie's user resolution, seeders, and factories must all resolve users through that provider — never create or reference `App\Models\User`.
+- The authentication identity is the single `App\Models\User` model: the scaffold installs it from the approved template over the skeleton's default file (UUID hook, Passport `HasApiTokens`, Spatie `HasRoles`), and installs `config/auth.php` from the approved template so the users provider resolves `App\Models\User`. The Passport `api` guard, Spatie's user resolution, seeders, and factories must all resolve users through that provider — never create a second User model or reference a different User class.
 - When publishing package configs, verify the actual publish tag against the package provider. Known mismatch: `l5-swagger` has no `l5-swagger-config` tag — copy `vendor/darkaonline/l5-swagger/config/l5-swagger.php` to `config/l5-swagger.php` directly.
 - On Laravel 13 the skeleton has no `app/Http/Middleware/` directory; create it before copying the approved `SetLocale` template.
 

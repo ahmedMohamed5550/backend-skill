@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\V1;
 
-use App\Models\V1\User;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;

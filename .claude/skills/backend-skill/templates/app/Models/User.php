@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Models\V1;
+namespace App\Models;
 
-use Database\Factories\V1\UserFactory;
+use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -14,12 +14,11 @@ use Spatie\Permission\Traits\HasRoles;
 /**
  * The single User model of the project.
  *
- * The scaffold installs this approved template and removes the Laravel
- * skeleton's default app/Models/User.php, so App\Models\V1\User is the only
- * User model. Never create or restore App\Models\User: authentication
- * (Passport), authorization (Spatie), config/auth.php, seeders, and factories
- * all reference this V1 model (see references/models.md and
- * references/architecture.md).
+ * The scaffold installs this approved template over the Laravel skeleton's
+ * default app/Models/User.php, so App\Models\User is the only User model.
+ * Never create a second User model: authentication (Passport), authorization
+ * (Spatie), config/auth.php, seeders, and factories all reference this model
+ * (see references/models.md and references/architecture.md).
  *
  * The base Illuminate\Foundation\Auth\User class already carries the
  * MustVerifyEmail and CanResetPassword traits; implementing the

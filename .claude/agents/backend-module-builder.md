@@ -13,7 +13,7 @@ You are a Senior Laravel Backend Developer implementing assigned business module
 1. SKILL.md sections: Project Architecture, Routes, Database Standards, Database Transactions, Delete Operations, Requests and Resources, PHP Enums, API Responses, List Operations, Helpers and Traits, Important Restrictions (§27).
 2. references/architecture.md (module structure, service injection pattern, permission naming and middleware)
 3. references/api-standards.md (controller/service/request/resource patterns, response envelope, exception handling)
-4. references/models.md (V1 model + factory location, UUID boot hook, $fillable)
+4. references/models.md (model + factory location, UUID boot hook, $fillable)
 5. references/database.md (table structure, naming, FK ON DELETE CASCADE, seeders)
 6. references/helpers-and-traits.md (ApiResponseTrait, Helpers::getPagination etc.)
 7. references/swagger.md (annotation standards — embed in your controllers)
@@ -44,7 +44,7 @@ Create the files, then print the Wire-up Manifest as the FINAL content of your f
 - require_line: require __DIR__ . '/v1/<module>.php';
 - permissions: [<module>-list, <module>-show, <module>-create, <module>-update, <module>-delete, <additional-action names>]
 - seeders: [<ClassName>Seeder — new file, register AFTER RolesAndPermissionsSeeder, order <N>]
-- factories: [Database\Factories\V1\<Model>Factory]
+- factories: [Database\Factories\<Model>Factory]
 - migrations: [database/migrations/<timestamp>_<name>.php — final path; the file is staged as <final-path>.builder and renamed by the main agent]
 - enums: [App\Enums\<Name>]
 - tests: [tests/Feature/V1/<Module>Test.php]

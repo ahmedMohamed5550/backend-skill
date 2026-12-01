@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models\V1;
+namespace App\Models;
 
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission as SpatiePermission;

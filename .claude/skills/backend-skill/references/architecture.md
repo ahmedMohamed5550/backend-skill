@@ -9,7 +9,7 @@
 
 ## Versioning
 - All API implementation files must belong to Version 1.
-- Use the V1 namespace and directory structure consistently.
+- Use the V1 namespace and directory structure consistently. The only exception: Models live directly in `app/Models` with the `App\Models` namespace (no V1 layer), and their factories live directly in `database/factories` with the `Database\Factories` namespace.
 
 ## Directory Structure and Namespaces
 
@@ -31,9 +31,9 @@
 - Namespace: App\Services\V1\{Module}
 
 ### Models
-- Directory: app/Models/V1
-- Namespace: App\Models\V1
-- Models must not be placed inside module-specific subdirectories.
+- Directory: app/Models
+- Namespace: App\Models
+- Models must not be placed inside module-specific subdirectories or a V1 subdirectory.
 
 ## Module Structure
 For each module:
@@ -155,10 +155,10 @@ $categories = $this->CategoryService->index();
 
 Some packages own their own database tables and Models (for example, Spatie Laravel Permission's `roles`, `permissions`, `model_has_permissions`, `model_has_roles`, and `role_has_permissions` tables). Those tables must still follow the skill's standard columns.
 
-- When a package table must carry a standard column such as the unique `uuid`, extend the package Model into `App\Models\V1\{Model}` and add the standard `boot()` UUID hook there. The extended Model must inherit all package behavior.
-- Point the package configuration at the extended Models — for example, `config/permission.php` `models.role` and `models.permission` must reference `App\Models\V1\Role` and `App\Models\V1\Permission`. The scaffold does this automatically: it installs both models from the approved templates (`templates/app/Models/V1/Role.php` and `templates/app/Models/V1/Permission.php`) and rewrites the published `config/permission.php` imports through `scripts/rewrite-v1-imports.php`. Never recreate these models or revert the configuration to the vendor models.
+- When a package table must carry a standard column such as the unique `uuid`, extend the package Model into `App\Models\{Model}` and add the standard `boot()` UUID hook there. The extended Model must inherit all package behavior.
+- Point the package configuration at the extended Models — for example, `config/permission.php` `models.role` and `models.permission` must reference `App\Models\Role` and `App\Models\Permission`. The scaffold does this automatically: it installs both models from the approved templates (`templates/app/Models/Role.php` and `templates/app/Models/Permission.php`) and rewrites the published `config/permission.php` imports through `scripts/rewrite-package-model-imports.php`. Never recreate these models or revert the configuration to the vendor models.
 - Publish the package migrations and add the standard columns (for example, `$table->uuid('uuid')->unique()`) to the published migration.
 - Never modify vendor package internals to achieve this.
-- All project code — including seeders, controllers, and services — MUST import the extended `App\Models\V1` Models, never the vendor Model class. Importing the vendor Model silently skips the UUID hook and fails on insert with "Field 'uuid' doesn't have a default value".
-- The same rule applies to the framework's default `users` table: add the unique `uuid` column to the users migration and keep the project's User Model in `App\Models\V1\User` with the standard UUID hook.
-- The User Model exists exactly once: the scaffold installs `App\Models\V1\User` from the approved template and removes the Laravel skeleton's default `app/Models/User.php` and `database/factories/UserFactory.php`. Never recreate `App\Models\User`; all authentication, authorization, config, seeder, and factory references point at `App\Models\V1\User`.
+- All project code — including seeders, controllers, and services — MUST import the extended `App\Models` Models, never the vendor Model class. Importing the vendor Model silently skips the UUID hook and fails on insert with "Field 'uuid' doesn't have a default value".
+- The same rule applies to the framework's default `users` table: add the unique `uuid` column to the users migration and keep the project's User Model in `App\Models\User` with the standard UUID hook.
+- The User Model exists exactly once: the scaffold installs `App\Models\User` from the approved template over the Laravel skeleton's default `app/Models/User.php`, and installs the approved `UserFactory` over the skeleton's default `database/factories/UserFactory.php`. Never create a second User model or a V1 model/factory subdirectory; all authentication, authorization, config, seeder, and factory references point at `App\Models\User`.

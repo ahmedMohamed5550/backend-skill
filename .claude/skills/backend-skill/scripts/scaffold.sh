@@ -16,17 +16,17 @@ set -euo pipefail
 #   - Authentication defaults come from templates/config/auth.php: the
 #     default guard is `api` and the `api` guard uses the `passport` driver
 #     with the `users` provider (references/authentication.md).
-#   - Authorization config comes from templates/app/Models/V1/{Role,
-#     Permission}.php plus rewrite-v1-imports.php pointing
+#   - Authorization config comes from templates/app/Models/{Role,
+#     Permission}.php plus rewrite-package-model-imports.php pointing
 #     config/permission.php models.role / models.permission at
-#     App\Models\V1\Role / App\Models\V1\Permission
+#     App\Models\Role / App\Models\Permission
 #     (references/architecture.md, Package Models Requiring Standard Columns).
-#   - rewrite-v1-imports.php also prepares the skeleton DatabaseSeeder for
-#     the lifecycle: it repoints the User import at App\Models\V1\User,
-#     removes WithoutModelEvents (it suppresses the V1 User's creating hook,
-#     so seeded users lose their required uuid), and registers
-#     PassportClientSeeder — the single authoritative creator of the OAuth
-#     clients that the token lifecycle and its AuthTest rely on
+#   - rewrite-package-model-imports.php also prepares the skeleton
+#     DatabaseSeeder for the lifecycle: it removes WithoutModelEvents (it
+#     suppresses the User model's creating hook, so seeded users lose their
+#     required uuid) and registers PassportClientSeeder — the single
+#     authoritative creator of the OAuth clients that the token lifecycle
+#     and its AuthTest rely on
 #     (references/authentication.md, Token Lifecycle).
 #   - The token lifecycle (references/authentication.md, Token Lifecycle)
 #     ships in the scaffold: templates/config/oauth.php plus the
@@ -149,9 +149,9 @@ mkdir -p \
     "$PROJECT_PATH/app/Http/Middleware" \
     "$PROJECT_PATH/app/Http/Controllers" \
     "$PROJECT_PATH/app/Http/Controllers/V1" \
-    "$PROJECT_PATH/app/Models/V1" \
+    "$PROJECT_PATH/app/Models" \
     "$PROJECT_PATH/app/Services/V1" \
-    "$PROJECT_PATH/database/factories/V1" \
+    "$PROJECT_PATH/database/factories" \
     "$PROJECT_PATH/tests" \
     "$PROJECT_PATH/tests/Feature/V1" \
     "$PROJECT_PATH/routes/v1"
@@ -187,30 +187,29 @@ cp "$TEMPLATES_DIR/tests/Feature/V1/PasswordResetTest.php" "$PROJECT_PATH/tests/
 cp "$TEMPLATES_DIR/tests/Feature/V1/EmailVerificationTest.php" "$PROJECT_PATH/tests/Feature/V1/EmailVerificationTest.php"
 cp "$TEMPLATES_DIR/tests/Feature/V1/ExceptionHandlingTest.php" "$PROJECT_PATH/tests/Feature/V1/ExceptionHandlingTest.php"
 cp "$TEMPLATES_DIR/tests/Feature/V1/DocumentationTest.php" "$PROJECT_PATH/tests/Feature/V1/DocumentationTest.php"
-cp "$TEMPLATES_DIR/database/factories/V1/UserFactory.php" "$PROJECT_PATH/database/factories/V1/UserFactory.php"
+cp "$TEMPLATES_DIR/database/factories/UserFactory.php" "$PROJECT_PATH/database/factories/UserFactory.php"
 cp "$TEMPLATES_DIR/database/seeders/PassportClientSeeder.php" "$PROJECT_PATH/database/seeders/PassportClientSeeder.php"
 cp "$TEMPLATES_DIR/README.md"                           "$PROJECT_PATH/README.md"
 cp "$PROJECT_PATH/.env.example" "$PROJECT_PATH/.env"
 
-# Single User model standard: App\Models\V1\User is the only User model
-# (see references/models.md and references/architecture.md). Remove the
-# Laravel skeleton's default User model and its default UserFactory, and
-# install the approved V1 model templates. config/auth.php comes from the
-# approved template (api default guard, passport api guard, V1 User import).
-rm -f "$PROJECT_PATH/app/Models/User.php"
-rm -f "$PROJECT_PATH/database/factories/UserFactory.php"
-cp "$TEMPLATES_DIR/app/Models/V1/User.php" "$PROJECT_PATH/app/Models/V1/User.php"
-cp "$TEMPLATES_DIR/app/Models/V1/Role.php" "$PROJECT_PATH/app/Models/V1/Role.php"
-cp "$TEMPLATES_DIR/app/Models/V1/Permission.php" "$PROJECT_PATH/app/Models/V1/Permission.php"
-# Repoint the skeleton's DatabaseSeeder import at the V1 User model, and (once
-# Spatie's config is published) its permission config at the V1 Role and
+# Single User model standard: App\Models\User is the only User model
+# (see references/models.md and references/architecture.md). The approved
+# model templates and UserFactory overwrite the Laravel skeleton's defaults
+# at the same paths — Models and factories are the one layer without a V1
+# directory. config/auth.php comes from the approved template (api default
+# guard, passport api guard, App\Models\User import).
+cp "$TEMPLATES_DIR/app/Models/User.php" "$PROJECT_PATH/app/Models/User.php"
+cp "$TEMPLATES_DIR/app/Models/Role.php" "$PROJECT_PATH/app/Models/Role.php"
+cp "$TEMPLATES_DIR/app/Models/Permission.php" "$PROJECT_PATH/app/Models/Permission.php"
+# Prepare the skeleton's DatabaseSeeder for the lifecycle, and (once Spatie's
+# config is published) point its permission config at the extended Role and
 # Permission models. Idempotent; verifies and fails loudly on any mismatch.
 # (Done in PHP: the backslash-rich sed equivalents are shell-escape fragile.)
-php "$SKILL_DIR/scripts/rewrite-v1-imports.php" "$PROJECT_PATH"
+php "$SKILL_DIR/scripts/rewrite-package-model-imports.php" "$PROJECT_PATH"
 # Fail loudly instead of scaffolding a project whose configuration deviates
 # from the approved templates (guards against template or skeleton changes).
-grep -q '^use App.Models.V1.User;' "$PROJECT_PATH/config/auth.php" || {
-    echo "ERROR: config/auth.php users provider does not reference App\\Models\\V1\\User." >&2
+grep -q '^use App.Models.User;' "$PROJECT_PATH/config/auth.php" || {
+    echo "ERROR: config/auth.php users provider does not reference App\\Models\\User." >&2
     exit 1
 }
 grep -qF "env('AUTH_GUARD', 'api')" "$PROJECT_PATH/config/auth.php" || {
@@ -285,7 +284,7 @@ grep -qF "Password::sendResetLink" "$PROJECT_PATH/app/Services/V1/AuthService.ph
 # route addresses the user by uuid through the VerifyEmail::createUrlUsing()
 # hook in the AppServiceProvider, and the central ApiExceptionHandler renders
 # signed-link rejections.
-grep -qF "implements MustVerifyEmail" "$PROJECT_PATH/app/Models/V1/User.php" \
+grep -qF "implements MustVerifyEmail" "$PROJECT_PATH/app/Models/User.php" \
     && grep -qF "verification.verify" "$PROJECT_PATH/routes/v1/auth.php" \
     && grep -qF "/email/verify/{uuid}/{hash}" "$PROJECT_PATH/routes/v1/auth.php" \
     && grep -qF "middleware('signed')" "$PROJECT_PATH/routes/v1/auth.php" \
@@ -372,15 +371,19 @@ grep -qF "First Party PKCE Client" "$PROJECT_PATH/app/Http/Controllers/V1/Docume
     echo "ERROR: DocumentationController.php does not expose the public authentication configuration (client_id, redirect_uri, S256) of the First Party PKCE Client." >&2
     exit 1
 }
-grep -q '^use App.Models.V1.User;' "$PROJECT_PATH/database/seeders/DatabaseSeeder.php" || {
-    echo "ERROR: DatabaseSeeder.php does not reference App\\Models\\V1\\User." >&2
+grep -q '^use App.Models.User;' "$PROJECT_PATH/database/seeders/DatabaseSeeder.php" || {
+    echo "ERROR: DatabaseSeeder.php does not reference App\\Models\\User." >&2
     exit 1
 }
-grep -rEn 'App.Models.User(;|::)' \
+# Models and factories carry no V1 layer: any leftover App\Models\V1 or
+# Database\Factories\V1 reference after the scaffold transformation means a
+# template or rewrite regressed to the removed structure (Controllers,
+# Requests, Resources, Services, routes, and tests keep their V1 namespaces).
+grep -rEn 'App\.Models\.V1\.|Database\.Factories\.V1\.' \
     "$PROJECT_PATH/app" "$PROJECT_PATH/config" "$PROJECT_PATH/database" \
     "$PROJECT_PATH/bootstrap" "$PROJECT_PATH/routes" "$PROJECT_PATH/tests" \
     >/dev/null 2>&1 && {
-    echo "ERROR: a reference to the removed default App\\Models\\User remains after scaffold transformation." >&2
+    echo "ERROR: a reference to the removed V1 model/factory namespaces (App\\Models\\V1 or Database\\Factories\\V1) remains after scaffold transformation." >&2
     exit 1
 }
 
@@ -465,18 +468,19 @@ test -n "$PERM_MIGRATION" || { echo "ERROR: Spatie permission tables migration n
 sed -i "s/^\( *\)\\\$table->bigIncrements('id');\(.*\)$/\1\$table->bigIncrements('id');\2\n\1\$table->uuid('uuid')->unique();/" \
     "$PROJECT_PATH/database/migrations/$PERM_MIGRATION"
 
-# Point Spatie's published config at the V1 Role and Permission models
-# (references/architecture.md). The models themselves were installed from
-# templates in step [2/9], so the classes exist before anything boots.
-php "$SKILL_DIR/scripts/rewrite-v1-imports.php" "$PROJECT_PATH"
-grep -q '^use App.Models.V1.Role;' "$PROJECT_PATH/config/permission.php" \
-    && grep -q '^use App.Models.V1.Permission;' "$PROJECT_PATH/config/permission.php" || {
-    echo "ERROR: config/permission.php does not reference the App\\Models\\V1\\Role and App\\Models\\V1\\Permission models." >&2
+# Point Spatie's published config at the extended Role and Permission models
+# in App\Models (references/architecture.md). The models themselves were
+# installed from templates in step [2/9], so the classes exist before
+# anything boots.
+php "$SKILL_DIR/scripts/rewrite-package-model-imports.php" "$PROJECT_PATH"
+grep -q '^use App.Models.Role;' "$PROJECT_PATH/config/permission.php" \
+    && grep -q '^use App.Models.Permission;' "$PROJECT_PATH/config/permission.php" || {
+    echo "ERROR: config/permission.php does not reference the App\\Models\\Role and App\\Models\\Permission models." >&2
     exit 1
 }
 grep -qF "'role' => Role::class," "$PROJECT_PATH/config/permission.php" \
     && grep -qF "'permission' => Permission::class," "$PROJECT_PATH/config/permission.php" || {
-    echo "ERROR: config/permission.php models.role / models.permission do not resolve to the imported V1 models." >&2
+    echo "ERROR: config/permission.php models.role / models.permission do not resolve to the imported extended models." >&2
     exit 1
 }
 

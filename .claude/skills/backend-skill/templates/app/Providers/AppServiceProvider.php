@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Models\V1\User;
+use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;

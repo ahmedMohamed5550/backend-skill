@@ -36,9 +36,12 @@ set -uo pipefail
 #                            match the seeded First Party PKCE Client in
 #                            the database, plus S256 — never hardcoded)
 #   CHECK 07 standards    -> criterion 1 (machine-checkable skill requirements:
-#                            single V1 User model/factory, approved auth
+#                            single User model/factory in app/Models and
+#                            database/factories (no V1 subdirectories),
+#                            approved auth
 #                            config (api guard / passport driver), approved
-#                            permission config (V1 Spatie models), the token
+#                            permission config (extended App\Models Spatie
+#                            models), the token
 #                            lifecycle files and OAuth client contract
 #                            (references/authentication.md, Token Lifecycle),
 #                            the default register endpoint with the automatic
@@ -244,20 +247,20 @@ fi
 
 echo "---- CHECK 07 standards: approved structure machine checks"
 STANDARDS_OK=1
-if [ ! -f "$PROJECT_PATH/app/Models/V1/User.php" ]; then
-    fail "CHECK 07" "app/Models/V1/User.php is missing; the single V1 User model standard is violated."
+if [ ! -f "$PROJECT_PATH/app/Models/User.php" ]; then
+    fail "CHECK 07" "app/Models/User.php is missing; the single User model standard is violated."
     STANDARDS_OK=0
 fi
-if [ -f "$PROJECT_PATH/app/Models/User.php" ]; then
-    fail "CHECK 07" "app/Models/User.php exists; the default User model must never be recreated."
+if [ -d "$PROJECT_PATH/app/Models/V1" ]; then
+    fail "CHECK 07" "app/Models/V1 exists; project Models live directly in app/Models without a V1 subdirectory."
     STANDARDS_OK=0
 fi
-if [ ! -f "$PROJECT_PATH/database/factories/V1/UserFactory.php" ]; then
-    fail "CHECK 07" "database/factories/V1/UserFactory.php is missing."
+if [ ! -f "$PROJECT_PATH/database/factories/UserFactory.php" ]; then
+    fail "CHECK 07" "database/factories/UserFactory.php is missing."
     STANDARDS_OK=0
 fi
-if [ -f "$PROJECT_PATH/database/factories/UserFactory.php" ]; then
-    fail "CHECK 07" "database/factories/UserFactory.php exists; the default UserFactory must never be recreated."
+if [ -d "$PROJECT_PATH/database/factories/V1" ]; then
+    fail "CHECK 07" "database/factories/V1 exists; project factories live directly in database/factories without a V1 subdirectory."
     STANDARDS_OK=0
 fi
 # Approved authentication configuration (references/authentication.md):
@@ -275,8 +278,8 @@ else
         fail "CHECK 07" "config/auth.php has no passport-driver api guard."
         STANDARDS_OK=0
     }
-    grep -q '^use App.Models.V1.User;' "$AUTH_CONFIG" || {
-        fail "CHECK 07" "config/auth.php users provider does not reference App\\Models\\V1\\User."
+    grep -q '^use App.Models.User;' "$AUTH_CONFIG" || {
+        fail "CHECK 07" "config/auth.php users provider does not reference App\\Models\\User."
         STANDARDS_OK=0
     }
 fi
@@ -411,8 +414,8 @@ fi
 # verification.verify route addresses the user by uuid through the
 # VerifyEmail::createUrlUsing() hook, the resend endpoint sits inside the
 # auth:api group, and signed-link rejections render the approved envelope.
-grep -qF "implements MustVerifyEmail" "$PROJECT_PATH/app/Models/V1/User.php" || {
-    fail "CHECK 07" "app/Models/V1/User.php does not implement MustVerifyEmail; the native email verification flow cannot work."
+grep -qF "implements MustVerifyEmail" "$PROJECT_PATH/app/Models/User.php" || {
+    fail "CHECK 07" "app/Models/User.php does not implement MustVerifyEmail; the native email verification flow cannot work."
     STANDARDS_OK=0
 }
 grep -qF "'verification.verify'" "$PROJECT_PATH/routes/v1/auth.php" \
@@ -515,8 +518,8 @@ fi
 # authoritative creator of the OAuth clients, and the lifecycle tests resolve
 # the First Party PKCE Client through seeding in main and test databases
 # alike (references/authentication.md, Token Lifecycle; references/testing.md
-# section 10). WithoutModelEvents must be gone: it suppresses the V1 User's
-# creating hook and inserts seeded users without their required uuid.
+# section 10). WithoutModelEvents must be gone: it suppresses the User
+# model's creating hook and inserts seeded users without their required uuid.
 DATABASE_SEEDER="$PROJECT_PATH/database/seeders/DatabaseSeeder.php"
 if [ ! -f "$DATABASE_SEEDER" ]; then
     fail "CHECK 07" "database/seeders/DatabaseSeeder.php is missing."
@@ -565,11 +568,12 @@ if [ ! -s "$PROJECT_PATH/tests/Feature/V1/DocumentationTest.php" ]; then
     STANDARDS_OK=0
 fi
 # Approved authorization configuration (references/architecture.md, Package
-# Models Requiring Standard Columns): Spatie pointed at the V1 models.
+# Models Requiring Standard Columns): Spatie pointed at the extended
+# App\Models models.
 PERMISSION_CONFIG="$PROJECT_PATH/config/permission.php"
-for V1_PACKAGE_MODEL in Role Permission; do
-    if [ ! -f "$PROJECT_PATH/app/Models/V1/$V1_PACKAGE_MODEL.php" ]; then
-        fail "CHECK 07" "app/Models/V1/$V1_PACKAGE_MODEL.php is missing; the extended Spatie model standard is violated."
+for PACKAGE_MODEL in Role Permission; do
+    if [ ! -f "$PROJECT_PATH/app/Models/$PACKAGE_MODEL.php" ]; then
+        fail "CHECK 07" "app/Models/$PACKAGE_MODEL.php is missing; the extended Spatie model standard is violated."
         STANDARDS_OK=0
     fi
 done
@@ -577,14 +581,14 @@ if [ ! -f "$PERMISSION_CONFIG" ]; then
     fail "CHECK 07" "config/permission.php is missing; run the Spatie vendor:publish step."
     STANDARDS_OK=0
 else
-    grep -q '^use App.Models.V1.Role;' "$PERMISSION_CONFIG" \
-        && grep -q '^use App.Models.V1.Permission;' "$PERMISSION_CONFIG" || {
-        fail "CHECK 07" "config/permission.php does not import App\\Models\\V1\\Role and App\\Models\\V1\\Permission."
+    grep -q '^use App.Models.Role;' "$PERMISSION_CONFIG" \
+        && grep -q '^use App.Models.Permission;' "$PERMISSION_CONFIG" || {
+        fail "CHECK 07" "config/permission.php does not import App\\Models\\Role and App\\Models\\Permission."
         STANDARDS_OK=0
     }
     grep -qF "'role' => Role::class," "$PERMISSION_CONFIG" \
         && grep -qF "'permission' => Permission::class," "$PERMISSION_CONFIG" || {
-        fail "CHECK 07" "config/permission.php models.role / models.permission do not resolve to the V1 models."
+        fail "CHECK 07" "config/permission.php models.role / models.permission do not resolve to the imported extended models."
         STANDARDS_OK=0
     }
 fi
@@ -606,7 +610,7 @@ if grep -q '{{' "$PROJECT_PATH/README.md" 2>/dev/null; then
     fail "CHECK 07" "README.md still contains unresolved {{...}} placeholders."
     STANDARDS_OK=0
 fi
-[ "$STANDARDS_OK" -eq 1 ] && pass "single V1 User model/factory in place, auth and permission configs approved, token lifecycle files and OAuth client contract in place, default register endpoint with the automatic verification email installed, native password reset and uuid-based email verification features installed, Passport route hardening contract (only POST /oauth/token registered), approved rate limiters configured (throttleApi baseline, throttle:auth login and register, throttle:password_reset, throttle:email_resend, config/rate_limiting.php), centralized exception handling installed (ApiExceptionHandler + BusinessException, try/catch-free AuthController), route-level auth:api placement, README has no unresolved placeholders"
+[ "$STANDARDS_OK" -eq 1 ] && pass "single User model/factory in place (no V1 model/factory subdirectories), auth and permission configs approved, token lifecycle files and OAuth client contract in place, default register endpoint with the automatic verification email installed, native password reset and uuid-based email verification features installed, Passport route hardening contract (only POST /oauth/token registered), approved rate limiters configured (throttleApi baseline, throttle:auth login and register, throttle:password_reset, throttle:email_resend, config/rate_limiting.php), centralized exception handling installed (ApiExceptionHandler + BusinessException, try/catch-free AuthController), route-level auth:api placement, README has no unresolved placeholders"
 
 echo "---- CHECK 08 tests: complete required test suite"
 # Sequential run (references/testing.md 14): tests share one MySQL test

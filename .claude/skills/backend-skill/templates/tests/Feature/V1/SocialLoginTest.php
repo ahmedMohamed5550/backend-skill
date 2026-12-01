@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\V1;
 
-use App\Models\V1\Role;
-use App\Models\V1\SocialAccount;
-use App\Models\V1\User;
+use App\Models\Role;
+use App\Models\SocialAccount;
+use App\Models\User;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Client;
 use Laravel\Socialite\Facades\Socialite;

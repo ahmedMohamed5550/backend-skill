@@ -153,7 +153,7 @@ Every delegated report ends with its status line and fields, exactly:
 
 After applying any fix (production fix or verification finding), the main agent classifies the impact and runs exactly the required regressions, then reruns Verification before the Completion Gate:
 
-- Behavioral/business-logic change: rerun tests through the same `backend-test-runner` instance. Targeted rerun for isolated changes — contained within one module's own files (its controller, service, requests, resources, model, enums, or `routes/v1/<module>.php`) with no shared infrastructure and no shared schema; full suite for shared or cross-module surfaces (`app/Helpers/`, `app/Traits/`, middleware, `config/`, `bootstrap/`, seeders, migrations touching shared or cross-referenced tables, `App\Models\V1\User`, roles/permissions, `routes/api1.php`, `composer.json`, `phpunit.xml`, `tests/TestCase.php`, the Auth module) or any uncertain impact — when in doubt, full suite. The test-runner may widen a targeted run to the full suite when it discovers coupling.
+- Behavioral/business-logic change: rerun tests through the same `backend-test-runner` instance. Targeted rerun for isolated changes — contained within one module's own files (its controller, service, requests, resources, model, enums, or `routes/v1/<module>.php`) with no shared infrastructure and no shared schema; full suite for shared or cross-module surfaces (`app/Helpers/`, `app/Traits/`, middleware, `config/`, `bootstrap/`, seeders, migrations touching shared or cross-referenced tables, `App\Models\User`, roles/permissions, `routes/api1.php`, `composer.json`, `phpunit.xml`, `tests/TestCase.php`, the Auth module) or any uncertain impact — when in doubt, full suite. The test-runner may widen a targeted run to the full suite when it discovers coupling.
 - API/schema/documentation change: reconcile the affected documentation through the same `backend-docs-generator` instance.
 - Swagger annotation change: the main agent regenerates Swagger at a quiet window (Window B ordering).
 
@@ -166,7 +166,7 @@ Builders return the manifest defined in `.claude/agents/backend-module-builder.m
     - require_line: require __DIR__ . '/v1/<module>.php';
     - permissions: [<module>-list, <module>-show, <module>-create, <module>-update, <module>-delete, <additional-action names>]
     - seeders: [<ClassName>Seeder — new file, register AFTER RolesAndPermissionsSeeder, order <N>]
-    - factories: [Database\Factories\V1\<Model>Factory]
+    - factories: [Database\Factories\<Model>Factory]
     - migrations: [database/migrations/<timestamp>_<name>.php — final path; the file is staged as <final-path>.builder and renamed by the main agent]
     - enums: [App\Enums\<Name>]
     - tests: [tests/Feature/V1/<Module>Test.php]
@@ -242,16 +242,16 @@ All application implementation must follow API Version 1.
 - Requests: `App\Http\Requests\V1\{Module}`
 - Resources: `App\Http\Resources\V1\{Module}`
 - Services: `App\Services\V1\{Module}`
-- Models: `App\Models\V1`
+- Models: `App\Models`
 - Enums: `App\Enums`
 - Traits: `App\Traits`
 - Helpers: `App\Helpers`
 
 Controllers are stored directly inside `App\Http\Controllers\V1` and must not use module-specific subnamespaces.
 
-Models are stored directly inside `App\Models\V1`, not in module-specific folders.
+Models are the one layer without the V1 directory: they are stored directly inside `App\Models` (factories directly in `database/factories` with the `Database\Factories` namespace), not in module-specific or V1 folders.
 
-Every project must have exactly one User model: `App\Models\V1\User`, installed by the scaffold from the approved template as the single source of truth for authentication, authorization, seeders, and factories. The Laravel skeleton's default `app/Models/User.php` and default `database/factories/UserFactory.php` are removed by the scaffold and must never be recreated; all references point to `App\Models\V1\User`.
+Every project must have exactly one User model: `App\Models\User`, installed by the scaffold from the approved template over the Laravel skeleton's default as the single source of truth for authentication, authorization, seeders, and factories. The scaffold also installs the approved `UserFactory` over the skeleton's default `database/factories/UserFactory.php`; no `app/Models/V1` or `database/factories/V1` directory may exist, and all references point to `App\Models\User`.
 
 ### Module Rules
 
@@ -581,7 +581,7 @@ Follow `references/localization.md`.
 - Social Login (Laravel Socialite) is an optional feature: installing the package does not activate it, and implementing it — only for the providers the project requests — must leave the default Email/Password + Passport flow unchanged (see `references/authentication.md`, Social Login (Socialite)).
 - Phone OTP verification is an optional feature.
 - Twilio is the default provider for phone OTP.
-- Authentication and verification flows must integrate with the single V1 User Model (`App\Models\V1\User`) and the users table.
+- Authentication and verification flows must integrate with the single User Model (`App\Models\User`) and the users table.
 - Store OTP information securely; never store OTP values in plain text.
 - Keep provider credentials in environment variables.
 
@@ -608,7 +608,7 @@ Do not remove, weaken, or replace the approved rate limiters without explicit us
 
 Every project MUST use Spatie Laravel Permission for roles and permissions.
 
-The scaffold installs the extended `App\Models\V1\Role` and `App\Models\V1\Permission` models from the approved templates and points the published `config/permission.php` at them. Never recreate these models or point the configuration back at the vendor models; use the V1 models for all role and permission operations.
+The scaffold installs the extended `App\Models\Role` and `App\Models\Permission` models from the approved templates and points the published `config/permission.php` at them. Never recreate these models or point the configuration back at the vendor models; use the extended models for all role and permission operations.
 
 Every protected Controller action must have its required permission middleware.
 
@@ -666,7 +666,7 @@ Use the approved Laravel configuration templates.
 - Use the approved `config/oauth.php` template and the approved `AppServiceProvider` template: they configure the OAuth token lifetimes consumed by `Passport::tokensExpireIn()` and `Passport::refreshTokensExpireIn()` (see `references/authentication.md`, Token Lifecycle); the scaffold installs both.
 - Use the approved `config/rate_limiting.php` template: it holds the approved `api`, `auth`, `password_reset`, and `email_resend` limits consumed by the rate limiters defined in the approved `AppServiceProvider` template, plus the reserved keys for the future OTP limiters (see Rate Limiting under Authentication); the scaffold installs it and writes the default `RATE_LIMIT_*` variables into `.env`.
 - The approved `bootstrap/app.php` template enables the `api` baseline limiter on the api middleware group through `$middleware->throttleApi()`; the approved `ApiExceptionHandler` renders rate-limit rejections as the approved 429 envelope with their throttle headers.
-- The scaffold points the Spatie-published `config/permission.php` at the extended `App\Models\V1\Permission` and `App\Models\V1\Role` models (see Mandatory Authorization) and installs both models from the approved templates. Do not change these references to the vendor models.
+- The scaffold points the Spatie-published `config/permission.php` at the extended `App\Models\Permission` and `App\Models\Role` models (see Mandatory Authorization) and installs both models from the approved templates. Do not change these references to the vendor models.
 - Preserve Laravel's default required files unless a specific approved template replaces them.
 - Do not add custom Service Providers or aliases unless explicitly approved.
 - Register the approved API middleware and exception configuration through the Laravel 13 bootstrap configuration.
@@ -746,10 +746,10 @@ Templates the scaffold copies automatically (do not copy them manually):
 - `templates/app/Http/Requests/V1/Auth/RegisterRequest.php`
 - `templates/app/Http/Requests/V1/Auth/ForgotPasswordRequest.php`
 - `templates/app/Http/Requests/V1/Auth/ResetPasswordRequest.php`
-- `templates/app/Models/V1/User.php`
-- `templates/app/Models/V1/Role.php`
-- `templates/app/Models/V1/Permission.php`
-- `templates/database/factories/V1/UserFactory.php`
+- `templates/app/Models/User.php`
+- `templates/app/Models/Role.php`
+- `templates/app/Models/Permission.php`
+- `templates/database/factories/UserFactory.php`
 - `templates/database/seeders/PassportClientSeeder.php`
 - `templates/tests/TestCase.php`
 - `templates/tests/Feature/V1/AuthTest.php`
@@ -769,7 +769,7 @@ Optional feature templates (adapt only when the project requirements explicitly 
 
 - `templates/config/social.php` — Social Login provider allowlist and defaults (see `references/authentication.md`, Social Login (Socialite)).
 - `templates/database/migrations/2024_01_01_000001_create_social_accounts_table.php` — `social_accounts` table; rename with the current timestamp when copying.
-- `templates/app/Models/V1/SocialAccount.php` — the social identity model.
+- `templates/app/Models/SocialAccount.php` — the social identity model.
 - `templates/app/Http/Requests/V1/Auth/SocialLoginRequest.php` — social login validation (access token or ID token + PKCE fields).
 - `templates/app/Http/Requests/V1/Auth/LinkProviderRequest.php` — provider link validation.
 - `templates/tests/Feature/V1/SocialLoginTest.php` — Social Login feature spec (Socialite facade mocked).
@@ -793,7 +793,7 @@ After creating the standardized foundation:
 - Verify the PHP and Laravel requirements.
 - Verify Composer configuration and dependency installation.
 - Verify all mandatory templates were applied.
-- Verify the project has exactly one User model and exactly one UserFactory: `app/Models/V1/User.php` and `database/factories/V1/UserFactory.php` exist; the skeleton's default `app/Models/User.php` and `database/factories/UserFactory.php` are absent; the factory namespace is `Database\Factories\V1` and it is linked to `App\Models\V1\User` so `User::factory()` resolves through it; and no reference to `App\Models\User` remains.
+- Verify the project has exactly one User model and exactly one UserFactory: `app/Models/User.php` and `database/factories/UserFactory.php` exist; no `app/Models/V1` or `database/factories/V1` directory exists; the factory namespace is `Database\Factories` and it is linked to `App\Models\User` so `User::factory()` resolves through it; and no reference to `App\Models\V1\...` or `Database\Factories\V1\...` remains.
 - Verify `README.md` exists in the project root, was created from the approved template, and contains no unresolved placeholders.
 - Verify `docs/DATABASE_DOCUMENTATION.md` exists, matches the actual implemented database schema, and documents no tables, columns, or relationships that do not exist.
 - Verify `docs/IMPLEMENTATION_PLAN.md` exists, matches the actual implementation, and every task is implemented, tested, and marked `Completed`.
@@ -805,11 +805,11 @@ After creating the standardized foundation:
 - Verify the token lifecycle: the scaffold-installed Auth module, `config/oauth.php`, the `AppServiceProvider` TTL registration and Passport route hardening (only `POST /oauth/token` registered), and the seeded OAuth clients are in place, and the lifecycle feature tests (`tests/Feature/V1/AuthTest.php`: login code issuance, token exchange, refresh rotation, expiry, invalid refresh tokens, logout revoking both tokens, unused Passport routes returning 404) pass (see `references/authentication.md`, Token Lifecycle).
 - Verify the native password reset lifecycle: `ForgotPasswordRequest` and `ResetPasswordRequest` exist, the AuthService calls `Password::sendResetLink` / `Password::reset`, `ResetPassword::createUrlUsing()` is registered with `config('app.frontend_url')`, and the scaffold-installed `tests/Feature/V1/PasswordResetTest.php` passes (see `references/authentication.md`, Password Reset).
 - Verify the default Register endpoint: the public `register` route with `throttle:auth` exists, `RegisterRequest` validates the input with the `unique:users` email rule, `AuthService::register()` creates the user inside `DB::transaction()` and calls the native `sendEmailVerificationNotification()` after the commit, and the scaffold-installed `tests/Feature/V1/RegisterTest.php` passes (see `references/authentication.md`, Registration).
-- Verify the native email verification lifecycle: `app/Models/V1/User.php` implements `MustVerifyEmail`, the signed `verification.verify` route with the `signed` middleware uses the `{uuid}` parameter (Route, Controller, and Service all resolve the user by uuid), `VerifyEmail::createUrlUsing()` is registered in the `AppServiceProvider` so the emailed links carry the uuid, `InvalidSignatureException` is rendered by the central handler, `laravel/fortify` is absent from `composer.json` and no `config/fortify.php` exists (Fortify is not part of the approved architecture; a second `verification.verify` route would hijack every emailed verification link), and the scaffold-installed `tests/Feature/V1/EmailVerificationTest.php` passes (see `references/authentication.md`, Email Verification).
+- Verify the native email verification lifecycle: `app/Models/User.php` implements `MustVerifyEmail`, the signed `verification.verify` route with the `signed` middleware uses the `{uuid}` parameter (Route, Controller, and Service all resolve the user by uuid), `VerifyEmail::createUrlUsing()` is registered in the `AppServiceProvider` so the emailed links carry the uuid, `InvalidSignatureException` is rendered by the central handler, `laravel/fortify` is absent from `composer.json` and no `config/fortify.php` exists (Fortify is not part of the approved architecture; a second `verification.verify` route would hijack every emailed verification link), and the scaffold-installed `tests/Feature/V1/EmailVerificationTest.php` passes (see `references/authentication.md`, Email Verification).
 - Verify the public authentication configuration: `docs/API_DOCUMENTATION.md` starts with the Public Authentication Configuration section (first line `## Public Authentication Configuration`) whose `client_id` and `redirect_uri` match the seeded First Party PKCE Client in the database, plus `code_challenge_method: S256` and no secret; the `DocumentationController` rebuilds that leading section from the database at request time so the response carries the runtime values; and the scaffold-installed `tests/Feature/V1/DocumentationTest.php` passes.
 - Verify the centralized exception handling: `bootstrap/app.php` renders every API and OAuth exception through the approved `App\Exceptions\ApiExceptionHandler` via a single render callback, `app/Exceptions/ApiExceptionHandler.php` and `app/Exceptions/BusinessException.php` exist from the approved templates, generated Controllers contain no try/catch blocks, Services throw `BusinessException` for business failures instead of returning HTTP responses, and the scaffold-installed `tests/Feature/V1/ExceptionHandlingTest.php` passes (see `references/api-standards.md`, Centralized Exception Handling).
 - Verify the rate limiting: `bootstrap/app.php` enables `throttleApi()`, the `AppServiceProvider` defines the `api`, `auth`, `password_reset`, and `email_resend` limiters, `config/rate_limiting.php` is installed with the approved keys, the login and register routes carry `throttle:auth`, the reset routes carry `throttle:password_reset`, the resend route carries `throttle:email_resend`, and the rate-limiting tests in `tests/Feature/V1/AuthTest.php`, `RegisterTest.php`, `PasswordResetTest.php`, and `EmailVerificationTest.php` pass (see `references/api-standards.md`, Rate Limiting).
-- Verify the authorization configuration: `config/permission.php` imports and references `App\Models\V1\Role` and `App\Models\V1\Permission`, and both model files exist in `app/Models/V1`.
+- Verify the authorization configuration: `config/permission.php` imports and references `App\Models\Role` and `App\Models\Permission`, and both model files exist in `app/Models`.
 - Verify the approved middleware and locale configuration.
 - Verify the Helpers autoload configuration.
 - Verify that the approved references and architecture have been followed.

@@ -13,7 +13,7 @@ You are a Senior Laravel Backend Developer executing the testing phase (SKILL.md
 1. SKILL.md sections: Parallel Delegation Protocol (Global Command-Serialization Rule, Post-Integration Delegation, Report Status Contract, Impact-Based Regression Loop), Testing (step 17), and Important Restrictions (§27).
 2. `references/testing.md` — complete: isolated test environment, Feature/Unit test standards (§5–§9), serialized execution (§14).
 3. `references/api-standards.md` — response envelope, list/delete behavior your assertions must match.
-4. `references/architecture.md` and `references/models.md` — module structure and V1 model/factory rules your tests exercise.
+4. `references/architecture.md` and `references/models.md` — module structure and the model/factory rules your tests exercise.
 5. The Wire-up Manifest excerpts supplied in your dispatch: the delegated modules' requirements, permission names, and their `tests:` file lists.
 
 ## Strict file ownership
