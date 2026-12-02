@@ -57,6 +57,7 @@ The skill turns Claude Code into a **Senior Laravel Backend Developer** that pro
 | Authorization | Spatie Laravel Permission `^6.0` (mandatory in every project) |
 | API documentation | darkaonline/l5-swagger `^8.6` (`@OA` PHPDoc annotations, not attributes) |
 | Testing | PHPUnit `^12.0` (Pest is forbidden) |
+| Queues | Laravel's own queue layer — `database` connection default; no additional packages (jobs are requirement-driven) |
 | Database | MySQL — mandatory default; SQLite is forbidden (including for tests) |
 
 The full approved dependency list (44 production, 10 dev packages) lives in `templates/composer.json` and `references/dependencies.md`. Optional dependencies (`laravel/socialite`, `socialiteproviders/manager`) are never part of the base scaffold.
@@ -75,10 +76,10 @@ backend-skill-project/               ← the skill workspace (this repository)
     │   └── backend-verifier.md
     └── skills/
         └── backend-skill/           ← THE SKILL
-            ├── SKILL.md             ← main skill: workflow + all standards (27 sections)
+            ├── SKILL.md             ← main skill: workflow + all standards (28 sections)
             ├── local.config.json    ← developer's real MySQL credentials (git-ignored)
             ├── local.config.example.json  ← approved structure template
-            ├── references/          ← 12 mandatory per-domain standards
+            ├── references/          ← 13 mandatory per-domain standards
             │   ├── architecture.md
             │   ├── api-standards.md
             │   ├── api-documentation.md
@@ -87,6 +88,7 @@ backend-skill-project/               ← the skill workspace (this repository)
             │   ├── dependencies.md
             │   ├── file-storage.md
             │   ├── helpers-and-traits.md
+            │   ├── jobs-and-queues.md
             │   ├── localization.md
             │   ├── models.md
             │   ├── swagger.md
@@ -99,7 +101,7 @@ backend-skill-project/               ← the skill workspace (this repository)
             │   ├── read-local-config.php  ← strict validator for local.config.json
             │   ├── rewrite-package-model-imports.php ← idempotent package-model-import rewriter
             │   └── write-env-db.php       ← safe .env database-block writer
-            └── templates/           ← 45 approved project files (37 scaffold-copied + 2 adapt + 6 optional)
+            └── templates/           ← 46 approved project files (37 scaffold-copied + 3 adapt + 6 optional)
                 ├── README.md              ← project README template
                 ├── composer.json
                 ├── bootstrap/
@@ -120,6 +122,8 @@ backend-skill-project/               ← the skill workspace (this repository)
                 ├── app/
                 │   ├── Enums/
                 │   │   └── ExampleEnum.php   (adapt per enum)
+                │   ├── Jobs/
+                │   │   └── ExampleJob.php    (adapt per job)
                 │   ├── Exceptions/
                 │   │   ├── ApiExceptionHandler.php
                 │   │   └── BusinessException.php
@@ -183,7 +187,7 @@ backend-skill-project/               ← the skill workspace (this repository)
 
 ### 4.2 SKILL.md section map
 
-`SKILL.md` (877 lines) is the single source of truth. Its 27 sections:
+`SKILL.md` (897 lines) is the single source of truth. Its 28 sections:
 
 | § | Section | Governs |
 |---|---|---|
@@ -192,7 +196,7 @@ backend-skill-project/               ← the skill workspace (this repository)
 | 3 | Implementation Plan Requirement | `docs/IMPLEMENTATION_PLAN.md` — dynamic plan, `Pending`/`In Progress`/`Completed` statuses, never presented for approval, must end with a `Completion Gate Verification` task. |
 | 4 | Technology Stack | PHP ^8.4, Laravel ^13, MySQL, Passport, L5-Swagger, Spatie. |
 | 5 | Workspace and Project Location | Projects created alongside (never inside) the skill workspace; paths from `scripts/config.sh`. |
-| 6 | Project Architecture | V1 namespaces/directories except Models (`App\Models`) and factories (`Database\Factories`); module rules (1 Controller + 1 Service + 2 Resources); single `App\Models\User`; no Base Models/Repositories. |
+| 6 | Project Architecture | V1 namespaces/directories except Models (`App\Models`) and factories (`Database\Factories`); Jobs in `App\Jobs`; module rules (1 Controller + 1 Service + 2 Resources); single `App\Models\User`; no Base Models/Repositories. |
 | 7 | Routes | `routes/api1.php` + `routes/v1/*`; `api/v1` prefix; route-group-level `auth:api`; public-endpoint list; standard six module endpoints; static paths before `{uuid}`. |
 | 8 | Database Standards | `id`/`uuid`/timestamps on every table; UUID via `boot()` + `creating` hook (no `HasUuids`); naming; nullable business columns; FK `ON DELETE CASCADE`; no SoftDeletes; UUID public identifiers. |
 | 9 | Default Database Configuration | Name derivation (kebab-case folder → snake_case database); `local.config.json` rules; never ask/guess credentials; never touch pre-existing databases. |
@@ -211,11 +215,12 @@ backend-skill-project/               ← the skill workspace (this repository)
 | 20 | Database Documentation Requirement | `docs/DATABASE_DOCUMENTATION.md` — every actual table: purpose, columns, relationships, business rules. |
 | 21 | Laravel Configuration | Approved `bootstrap/app.php`, providers, `config/{app,auth,oauth,rate_limiting}.php`, exceptions, Spatie config; no custom providers/aliases. |
 | 22 | Composer Configuration | `templates/composer.json` is the source of truth; autoload rules; DB creation is the workflow's job, not Composer scripts. |
-| 23 | Mandatory References | The 12-reference table and when each is used; conflicts go to the user. |
-| 24 | Mandatory Templates and Configuration | The scaffold-copied manifest (37 entries), adapt-templates, optional Social Login templates, and the existing-file conflict procedure (inspect → compare → never silently overwrite → ask). |
-| 25 | Verification | The full verification checklist executed by the main agent / `backend-verifier` (single User model, auth config, token lifecycle, register/reset/verification lifecycles, exception handling, rate limiting, authorization wiring, middleware placement, docs, testing, file storage). |
+| 23 | Mandatory References | The 13-reference table and when each is used; conflicts go to the user. |
+| 24 | Mandatory Templates and Configuration | The scaffold-copied manifest (37 entries), adapt-templates (module routes, ExampleEnum, ExampleJob), optional Social Login templates, and the existing-file conflict procedure (inspect → compare → never silently overwrite → ask). |
+| 25 | Verification | The full verification checklist executed by the main agent / `backend-verifier` (single User model, auth config, token lifecycle, register/reset/verification lifecycles, exception handling, rate limiting, authorization wiring, middleware placement, docs, testing, file storage, queued jobs when implemented). |
 | 26 | Project Completion Gate | The 7 gate criteria, the `READY`/`BLOCKED` states, and how to run `scripts/completion-gate.sh`. |
 | 27 | Important Restrictions | The absolute "never" list (see [Key Rules](#8-key-rules-and-constraints)). |
+| 28 | Jobs and Queues | Queued jobs as an optional, requirements-driven capability: jobs only when async execution provides real value; queue defined in the job constructor via `$this->onQueue()`, never at dispatch; the `App\Jobs` template contract with `$afterCommit = true` and timeouts below the connection's `retry_after`; framework queue infrastructure (skeleton `jobs`/`job_batches`/`failed_jobs` tables, `QUEUE_CONNECTION=database` default, `sync` in tests). |
 
 ### 4.3 `references/` — mandatory standards
 
@@ -233,13 +238,14 @@ backend-skill-project/               ← the skill workspace (this repository)
 | `swagger.md` | L5-Swagger with traditional `@OA` PHPDoc annotations (never attributes); every endpoint annotated (method, path, summary, params, request body, responses, Bearer auth); exact route paths and **exact permission names** in annotations — via `x={"required-permission": "..."}` plus the visible `description` format (`🔒 <b>Required permission:</b> <code>…</code>` or `🌐 <b>Public endpoint</b>`); approved examples (protected `store`, public `login`); the **merged single `@OA\Post` for `/oauth/token`** covering both grants (duplicate path+method annotations break `l5-swagger:generate`); auth-only endpoint shape; specifics for register/forgot/reset/verify/resend annotations. |
 | `testing.md` | 16 sections: PHPUnit mandatory (no Pest); testing after the whole project; `tests/Feature/V1` + `tests/Unit/V1` layout; **test environment** (`phpunit.xml` is authoritative — replace sqlite with the `*_test` MySQL database, array session/cache/mail/queue drivers, `BCRYPT_ROUNDS=4`; create the test DB; mandatory pre-flight checks and a single smoke run); Feature test standards (JSON methods only, envelope + `status_code` assertions, CRUD coverage incl. mass-assignment and all-or-nothing bulk delete, business rules, auth/authz incl. rate-limit tests, status-code table); selective Unit tests; factories/seeders (`RefreshDatabase` + `public $seed = true` on the base TestCase); database isolation (never the main DB; verify the connection before destructive commands); **Passport authentication in tests** (real login + PKCE flow, never `User::createToken()`, `forgetGuards()` after revocation, contract of each scaffold-installed spec, OAuth client contract, verifier/challenge generation); time-dependent logic (`Carbon::setTestNow`, and the sanctioned OAuth-TTL exception: 1-second TTL override + `sleep(2)` + restore in `tearDown`); external services always mocked; file-storage testing; localization testing; failure handling and repair loop (never `--parallel`); final verification commands; completion requirements. |
 | `file-storage.md` | Never delete/overwrite a file before its DB transaction commits; upload rules (validate first, **never build paths from user-supplied filenames**, unique random stored names, extension from validated content type, original name as DB metadata only); the ordered replacement sequence (store new → update DB in transaction → delete old only after commit); deletion after commit; explicit error handling/logging; storage-consistency rules applying to local disks and S3. |
+| `jobs-and-queues.md` | Jobs as an optional, requirements-driven capability on Laravel's own queue layer (skeleton `jobs`/`job_batches`/`failed_jobs` tables, `QUEUE_CONNECTION=database` default — no additional packages); **Job vs synchronous execution** (queue only when async provides real value; the response-dependency and trivial-operation exclusions); **structure & dispatching** (`App\Jobs`, `Job` suffix, the ExampleJob template contract, thin `handle()` delegating to the Service, dispatch from the owning Service, never Controllers); **queue assignment** (`$this->onQueue()` in the constructor — never at a dispatch location; `default` plus justified named queues, lowercase snake_case; connection is project-level config, never per-job); **retry/backoff/timeout defaults** (`$tries = 3`, `$backoff = [30, 120]`, `$timeout = 300`, justified per-job customization; every `$timeout` below the connection's `retry_after` — the skeleton's 90-second database default must be raised at jobs integration); **failed jobs** (framework `failed_jobs` table, missing target exits early, `failed()` only when required); **queue workers** (the worker command lists every queue in priority order, restart on deploy, documented in the project README when jobs exist); **delayed jobs** (the one permitted dispatch-site modifier, state re-validation, `Carbon::setTestNow` testing); **chaining & batching** (`Bus::chain` / `Bus::batch`, `job_batches` table, orchestrated from Services); **unique jobs & idempotency** (at-least-once delivery, state re-checks, `ShouldBeUnique`/`WithoutOverlapping` only per requirements); **transaction safety** (`$afterCommit = true` default, no timing workarounds, jobs run their own `DB::transaction()`); **testing** (`Queue::fake()`/`Bus::fake()`, `assertPushedOn` verifying the constructor-assigned queue, `handle()` tested directly, no worker/sleep dependence). |
 
 ### 4.4 `scripts/` — executable tooling
 
 | File | Responsibility |
 |---|---|
 | `config.sh` | Resolves and exports the workspace paths: `SKILL_DIR` (the skill folder), `SKILL_WORKSPACE_DIR` (this repository root), and `PROJECTS_DIR` (its parent — where generated projects are created). The single source of workspace paths; never hardcode them. |
-| `scaffold.sh` | The complete foundation setup, `bash scaffold.sh <project-folder-name> [database-name]`. Preflight: verifies `composer`/`php`/`mysql` on PATH, loads and validates `local.config.json` (fails with setup instructions if missing/invalid), pings MySQL, refuses an existing non-empty database, refuses an existing project folder. Then executes steps [1/9]–[9/9] (see [The scaffold](#62-the-scaffold-scaffoldsh)). Contains 24 fail-loudly verification blocks — 21 after template application in step [2/9] and 3 after package publishing in step [7/9] — that confirm the installed configuration matches the approved templates (auth guard + provider, Passport TTL registration and `config/oauth.php` keys, Passport route hardening, the rate limiters, native password reset, native email verification, the register endpoint, centralized exception handling, Fortify absence, no `lang/` dir, no `__('messages.*')`, the PKCE client seeder, the DocumentationController exposure, `DatabaseSeeder`'s `App\Models\User` import, and the published `config/permission.php` pointing at the extended `App\Models` models; the absence of `app/Models/V1` / `database/factories/V1` is gate CHECK 07's check). Prints `Scaffold complete` and reminds that the project is `BLOCKED` until the gate passes. |
+| `scaffold.sh` | The complete foundation setup, `bash scaffold.sh <project-folder-name> [database-name]`. Preflight: verifies `composer`/`php`/`mysql` on PATH, loads and validates `local.config.json` (fails with setup instructions if missing/invalid), pings MySQL, refuses an existing non-empty database, refuses an existing project folder. Then executes steps [1/9]–[9/9] (see [The scaffold](#62-the-scaffold-scaffoldsh)). Contains 25 fail-loudly verification blocks — 21 after template application in step [2/9], 1 during `.env` configuration in step [3/9] (`QUEUE_CONNECTION=database`, the approved queue-connection default), and 3 after package publishing in step [7/9] — that confirm the installed configuration matches the approved templates (auth guard + provider, Passport TTL registration and `config/oauth.php` keys, Passport route hardening, the rate limiters, native password reset, native email verification, the register endpoint, centralized exception handling, Fortify absence, no `lang/` dir, no `__('messages.*')`, the PKCE client seeder, the DocumentationController exposure, `DatabaseSeeder`'s `App\Models\User` import, and the published `config/permission.php` pointing at the extended `App\Models` models; the absence of `app/Models/V1` / `database/factories/V1` is gate CHECK 07's check). Prints `Scaffold complete` and reminds that the project is `BLOCKED` until the gate passes. |
 | `completion-gate.sh` | The final verdict machine, `bash completion-gate.sh <project-folder-name>`. Runs CHECK 01–09 (see [Completion Gate](#7-verification-and-the-completion-gate)); exit code `0` = `READY`, `1` = `BLOCKED` (failure list printed), `2` = environment error (missing project/php). Runs the full test suite and a live boot + HTTP smoke test of `GET /api/v1/documentation` (port override via `GATE_PORT`, Windows-safe process-tree cleanup via `taskkill`). |
 | `local-config.sh` | Bash loader sourced by `scaffold.sh`. Calls `read-local-config.php`, parses its five output lines with `mapfile` (never `eval` — a password is data, never shell code), and exports `LOCAL_DB_HOST`, `LOCAL_DB_PORT`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD`. A missing `local.config.json` prints complete setup instructions and exits. |
 | `read-local-config.php` | Strict validator for `local.config.json`: exactly one top-level `db` object with exactly `host`, `port` (JSON integer 1–65535), `username`, `password` (string, may be empty but the key must exist). Rejects control characters, single quotes (cannot live in a single-quoted dotenv value), and whitespace in host/username. On success prints the four values plus the `LOCAL_CONFIG_END` sentinel line (the sentinel keeps an empty password from being stripped by command substitution). On failure prints every problem plus the required JSON structure to STDERR and exits 1 — never guesses or defaults credentials. |
@@ -296,6 +302,7 @@ backend-skill-project/               ← the skill workspace (this repository)
 |---|---|
 | `routes/module-routes.php` | The approved structure for every module route file: `Route::middleware('auth:api')->controller(...)->prefix(...)->group(...)`; the six standard endpoints; static action paths (`/bulk-delete`) defined **before** `/{uuid}` so the parameter cannot shadow them. |
 | `app/Enums/ExampleEnum.php` | The approved shape for PHP backed enums (`enum ExampleEnum: string`), stored as plain strings. |
+| `app/Jobs/ExampleJob.php` | The approved shape for queued jobs (`App\Jobs`, `ShouldQueue`): the constructor queue assignment via `$this->onQueue()` (never at dispatch locations), the explicit execution contract (`$tries = 3`, `$backoff = [30, 120]`, `$timeout = 300`), `$afterCommit = true`, and a thin `handle()` that delegates business logic to the owning Service (see `references/jobs-and-queues.md`). |
 
 **C. Optional feature templates — Social Login** (adapted only when the requirements explicitly request the feature; never copied by the scaffold; Socialite never enters `templates/composer.json`):
 
@@ -342,7 +349,7 @@ The **main agent** remains the sole orchestrator and integrator: it owns the Aut
 
 **Per-agent specifics:**
 
-- **`backend-module-builder`** — Mandatory reading: 11 SKILL.md sections (Project Architecture through Helpers and Traits, plus §27) + 7 references + 2 templates before writing anything. Batch rules: modules sharing tables go in one batch; a builder never depends on another builder's output; migration timestamps come from a per-instance assigned range. If a target path already exists, it stops on that file and reports the conflict in `open_questions` (never overwrites). Its test file follows `references/testing.md` §5–§9 with the real PKCE login flow, never `User::createToken()`.
+- **`backend-module-builder`** — Mandatory reading: 11 SKILL.md sections (Project Architecture through Helpers and Traits, plus §27) + 8 references + 3 templates before writing anything (the jobs reference and template apply when the batch implements queued jobs — then every job follows the ExampleJob contract: constructor queue assignment, explicit retries/backoff/timeout (every timeout below the connection's `retry_after`), `$afterCommit`, `Queue::fake()` in its test). Batch rules: modules sharing tables go in one batch; a builder never depends on another builder's output; migration timestamps come from a per-instance assigned range. If a target path already exists, it stops on that file and reports the conflict in `open_questions` (never overwrites). Its test file follows `references/testing.md` §5–§9 with the real PKCE login flow, never `User::createToken()`.
 - **`backend-test-runner`** — Holds exclusive tenure over the isolated test database; runs serialized, never `--parallel`; may loop only on test-side defects (production defects end the tenure with a FAIL report). Runs the suite in **two phases** so the documentation-file tests never run before the docs-generator finishes: Run 1 = `php artisan test --exclude-group=documentation-file` immediately; then a bounded wait (20 min) for a **sentinel file** the main agent writes exactly upon receiving `DOCS STATUS: COMPLETE`; then Run 2 = `php artisan test --group=documentation-file`. Sentinel timeout ⇒ `SUITE STATUS: BLOCKED`, grouped tests withheld, wait for instructions. The union of Run 1 + Run 2 is the run of record; `PASS` requires exit 0 and `production_issues: 0` over that union — never with tests withheld. May widen a targeted rerun to the full suite when it discovers coupling.
 - **`backend-docs-generator`** — Generates both markdown files from the **actual implementation** and the live seeded PKCE client values supplied in the dispatch (`client_id`, first `redirect_uri` — never invented or placeholder). Records documentation-vs-implementation discrepancies instead of fixing code. Never copies credential values from `local.config.json`/`.env` into documented files.
 - **`backend-verifier`** — Audits the SKILL.md §25 checklist item by item; every verdict (`PASS`/`FAIL`/`UNVERIFIABLE`) requires evidence (file:line or command output). Allowed commands: `php -l`, `php artisan route:list`, `config:show`, read-only DB queries. Cross-checks documentation against implementation and reports which §26 gate criteria are at risk. **Never declares the project `READY`** — only the gate decides.
@@ -479,6 +486,7 @@ Every builder returns exactly this shape (and nothing after it); a non-empty `op
 - factories: [Database\Factories\<Model>Factory]
 - migrations: [database/migrations/<timestamp>_<name>.php — final path; staged as <final-path>.builder]
 - enums: [App\Enums\<Name>]
+- jobs: [App\Jobs\<Name>Job — only when the batch implements queued jobs; otherwise print an empty list]
 - tests: [tests/Feature/V1/<Module>Test.php]
 - files_created: [<every path created; staged migrations as <final-path>.builder>]
 - open_questions: []   # MUST be empty; any entry means the builder stopped without guessing or overwriting
@@ -520,7 +528,7 @@ Three independent layers:
 | CHECK 04 | `route:list` compiles; `api/v1` prefix registered | 4 — routes work |
 | CHECK 05 | `l5-swagger:generate` succeeds | 5 — Swagger generates |
 | CHECK 06 | `API_DOCUMENTATION.md`, `DATABASE_DOCUMENTATION.md`, `IMPLEMENTATION_PLAN.md`, `README.md` exist and are non-empty; **the API doc starts with the Public Authentication Configuration section whose `client_id`/`redirect_uri` match the seeded First Party PKCE Client resolved live from the database**, plus `S256` | 5 — documentation |
-| CHECK 07 | The big standards sweep: single User model + factory in `app/Models`/`database/factories` (no V1 subdirectories), approved `config/auth.php`, `config/oauth.php` + TTL registration, Passport route hardening (incl. the live route-table contract: exactly one `oauth/token` POST, nothing else under `oauth/`), the four rate limiters + config keys + `throttleApi`, localization rules, native password reset + registration + email verification (uuid signed link, no Fortify), centralized exception handling, PKCE client seeder + `DatabaseSeeder` registration (no `WithoutModelEvents`), Auth module + doc-controller files, Spatie config on the extended `App\Models` models, route-level `auth:api` (no constructor middleware), README without unresolved `{{…}}` | 1 — requirements implemented |
+| CHECK 07 | The big standards sweep: single User model + factory in `app/Models`/`database/factories` (no V1 subdirectories), approved `config/auth.php`, `config/oauth.php` + TTL registration, Passport route hardening (incl. the live route-table contract: exactly one `oauth/token` POST, nothing else under `oauth/`), the four rate limiters + config keys + `throttleApi`, localization rules, native password reset + registration + email verification (uuid signed link, no Fortify), centralized exception handling, PKCE client seeder + `DatabaseSeeder` registration (no `WithoutModelEvents`), Auth module + doc-controller files, Spatie config on the extended `App\Models` models, route-level `auth:api` (no constructor middleware), the queued-jobs contract when `app/Jobs` exists (per job: constructor queue assignment defined exactly once, the explicit `tries`/`backoff`/`timeout` contract with `$afterCommit = true`, timeouts below the connection's `retry_after`; project level: no dispatch-site queue/connection assignment, the README worker command consuming every queue, `QUEUE_CONNECTION=sync` in `phpunit.xml`), README without unresolved `{{…}}` | 1 — requirements implemented |
 | CHECK 08 | The complete test suite passes (sequential, on the `*_test` database via `phpunit.xml`) | 6 — tests pass |
 | CHECK 09 | The app boots (`php artisan serve`, port `GATE_PORT` default 8123) and `GET /api/v1/documentation` answers 200 beginning with the Public Authentication Configuration | 7 — boots and runs |
 
@@ -543,6 +551,12 @@ Exit codes: `0` = **READY** (the script still reminds the agent to confirm the j
 - Public identifiers are UUIDs, never database ids; sorting columns whitelisted; `orderBy()` before `paginate()`.
 - File operations: never delete/overwrite before the related transaction commits; never build paths from user input.
 
+**Jobs and queues**
+
+- Jobs are requirement-driven, never a default layer: queue only what async execution genuinely benefits (slow external I/O, heavy generation, delayed/retryable work); the API-dependent outcome runs synchronously in the Service.
+- Every job (in `app/Jobs`, from the ExampleJob template) defines its queue in its constructor via `$this->onQueue()` — never at a dispatch location — and carries the explicit contract: `$tries = 3`, `$backoff = [30, 120]`, `$timeout = 300`, `$afterCommit = true`; every `$timeout` stays below the queue connection's `retry_after`, raised at jobs integration when the skeleton default (90s) is too small.
+- Queues deliver at-least-once: every `handle()` is idempotent and re-validates state; the worker command lists every queue the project uses and is documented in the project README; tests fake the queue/bus (`QUEUE_CONNECTION=sync` in `phpunit.xml`) and never depend on a real worker.
+
 **Auth and security**
 
 - `auth:api` at the module route-group level, never in a Controller constructor; per-action `permission:{name}` middleware in Controllers; permission names `{module}-{action}` kebab-case.
@@ -562,7 +576,7 @@ Created at `<PROJECTS_DIR>/<kebab-case-name>` with a snake_case database (`<name
 
 - **Foundation (scaffold-installed):** the full Auth module (register / login+PKCE / logout / me / forgot-password / reset-password / signed email verification / resend), the public `GET /api/v1/documentation` endpoint, Passport token lifecycle + hardened routes, Spatie authorization with the extended `App\Models` models, the four rate limiters, centralized exception handling, `SetLocale`, Helpers + `ApiResponseTrait`, the six scaffold feature specs, and `README.md`.
 - **Main-agent-owned additions:** the Role and Permission Management module (roles/permissions CRUD, assign/remove permissions to roles, assign/remove roles to users — Admin retains full access), `RolesAndPermissionsSeeder.php` + the default admin user, Swagger JSON, all shared integration files, and all production fixes.
-- **Per business module:** one controller, one service, List + Show resources, form requests as needed, staged-then-applied migrations, factories, enums, `routes/v1/<module>.php`, Swagger annotations, a feature test, and module seeders.
+- **Per business module:** one controller, one service, List + Show resources, form requests as needed, staged-then-applied migrations, factories, enums, `routes/v1/<module>.php`, Swagger annotations, a feature test, and module seeders; queued jobs (from the ExampleJob template, constructor-assigned queues) only when the module's requirements genuinely demand asynchronous work.
 - **Required docs:** `docs/IMPLEMENTATION_PLAN.md` (every task `Completed`), `docs/API_DOCUMENTATION.md` (starts with the Public Authentication Configuration), `docs/DATABASE_DOCUMENTATION.md`.
 
 ## 10. Maintaining and Extending the Skill

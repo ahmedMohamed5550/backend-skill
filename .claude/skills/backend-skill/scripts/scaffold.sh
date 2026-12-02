@@ -74,6 +74,13 @@ set -euo pipefail
 #     template, creates the user inside a database transaction, and
 #     automatically mails the native VerifyEmail notification; the
 #     RegisterTest feature spec asserts the flow.
+#   - Jobs and queues (references/jobs-and-queues.md) ship as framework
+#     infrastructure in every project: the jobs, job_batches, and
+#     failed_jobs tables migrate with the Laravel skeleton, .env keeps the
+#     skeleton's QUEUE_CONNECTION=database default (verified below), and
+#     phpunit.xml keeps QUEUE_CONNECTION=sync so the suite never depends on
+#     a worker. Job classes themselves are implemented only per business
+#     requirements, following templates/app/Jobs/ExampleJob.php.
 #
 # Usage:
 #   bash scaffold.sh <project-folder-name> [database-name]
@@ -420,6 +427,14 @@ printf '\nRATE_LIMIT_API_PER_MINUTE=60\nRATE_LIMIT_AUTH_PER_MINUTE=5\nRATE_LIMIT
 # authentication.md, Password Reset): defaults to the API URL until a
 # separate frontend exists.
 printf 'FRONTEND_URL=%s\n' "$APP_URL_VALUE" >> "$PROJECT_PATH/.env"
+# Queue connection (references/jobs-and-queues.md): the approved default is
+# the Laravel skeleton's database driver — the jobs, job_batches, and
+# failed_jobs tables migrate with the skeleton. A skeleton drift here would
+# silently move queued jobs to an unapproved driver, so fail loudly.
+grep -q '^QUEUE_CONNECTION=database$' "$PROJECT_PATH/.env" || {
+    echo "ERROR: the skeleton .env does not set QUEUE_CONNECTION=database (references/jobs-and-queues.md); the approved queue connection is missing." >&2
+    exit 1
+}
 # Fill the README placeholders that come from the project/database names;
 # {{PROJECT_DESCRIPTION}} is filled manually from the stated requirements.
 sed -i "s/{{PROJECT_NAME}}/$PROJECT_NAME/g; s/{{DB_NAME}}/$DB_NAME/g" "$PROJECT_PATH/README.md"

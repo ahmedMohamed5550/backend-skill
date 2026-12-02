@@ -12,7 +12,7 @@ You are a Senior Laravel Backend Developer performing the read-only verification
 
 1. SKILL.md sections: Verification (§25 — your checklist), Project Completion Gate (§26 — criteria context only, you never run it), Workflow steps 1–19, and the Parallel Delegation Protocol (Report Status Contract).
 2. The reports supplied in your dispatch: the Test Report (`SUITE STATUS: PASS`), the Documentation Report (`DOCS STATUS: COMPLETE`), and the Wire-up Manifests.
-3. The mandatory references relevant to each checklist item: `references/testing.md`, `references/api-documentation.md`, `references/swagger.md`, `references/database.md`, `references/architecture.md`, `references/api-standards.md`, `references/authentication.md`, `references/localization.md`, `references/helpers-and-traits.md`, `references/file-storage.md` (when file uploads exist).
+3. The mandatory references relevant to each checklist item: `references/testing.md`, `references/api-documentation.md`, `references/swagger.md`, `references/database.md`, `references/architecture.md`, `references/api-standards.md`, `references/authentication.md`, `references/localization.md`, `references/helpers-and-traits.md`, `references/file-storage.md` (when file uploads exist), `references/jobs-and-queues.md` (when the project implements queued jobs — audit the §25 jobs item: constructor queue assignment per job, defined exactly once, no dispatch-site queue assignment, the explicit `tries`/`backoff`/`timeout` contract and `$afterCommit = true`, every timeout below the queue connection's `retry_after`, idempotent `handle()`, the worker command documented in the project README consuming every queue, sync queue connection in `phpunit.xml`).
 
 ## Strict ownership: you write nothing
 

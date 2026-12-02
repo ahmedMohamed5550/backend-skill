@@ -59,7 +59,16 @@ set -uo pipefail
 #                            Limiting), the centralized exception handling
 #                            (references/api-standards.md, Centralized
 #                            Exception Handling), route-level auth:api
-#                            middleware placement, README without unresolved
+#                            middleware placement, the queued-jobs contract
+#                            when app/Jobs exists (references/
+#                            jobs-and-queues.md: every job assigns its queue
+#                            exactly once in its constructor and declares the
+#                            tries/backoff/timeout/$afterCommit contract with
+#                            timeouts below the queue connection's
+#                            retry_after, no dispatch location assigns a
+#                            queue, the README worker command consumes every
+#                            queue, the suite keeps the sync queue
+#                            connection), README without unresolved
 #                            placeholders)
 #   CHECK 08 tests        -> criterion 6 (complete required test suite passes)
 #   CHECK 09 boot         -> criterion 7 (application boots and serves
@@ -377,6 +386,100 @@ else
         fail "CHECK 07" "the project depends on __('messages.*') translation keys without a lang directory (references/localization.md)."
         STANDARDS_OK=0
     }
+fi
+# Jobs and queues (references/jobs-and-queues.md): when the project
+# implements queued jobs, every job class defines its queue exactly once in
+# its own constructor, declares the explicit tries/backoff/timeout contract
+# with $afterCommit = true, keeps its timeout below the queue connection's
+# retry_after, no dispatch location assigns a queue or a connection, the
+# README documents the worker command whose --queue= list consumes every
+# queue the project uses, and the test suite keeps the sync queue connection
+# so tests never depend on a real worker. A project without jobs skips the
+# block.
+JOBS_OK=1
+if [ -d "$PROJECT_PATH/app/Jobs" ]; then
+    mapfile -t JOB_FILES < <(find "$PROJECT_PATH/app/Jobs" -type f -name '*.php' 2>/dev/null)
+    for JOB_FILE in "${JOB_FILES[@]}"; do
+        JOB_REL="${JOB_FILE#$PROJECT_PATH/}"
+        grep -qF '$this->onQueue(' "$JOB_FILE" || {
+            fail "CHECK 07" "$JOB_REL does not assign its queue in its constructor via \$this->onQueue(); every job defines its own queue (references/jobs-and-queues.md, Queue Assignment)."
+            JOBS_OK=0
+        }
+        [ "$(grep -oF '$this->onQueue(' "$JOB_FILE" | wc -l)" -le 1 ] || {
+            fail "CHECK 07" "$JOB_REL assigns its queue more than once; the queue is defined exactly once, in the constructor (references/jobs-and-queues.md, Queue Assignment)."
+            JOBS_OK=0
+        }
+        grep -qE 'public int \$tries|function retryUntil' "$JOB_FILE" || {
+            fail "CHECK 07" "$JOB_REL declares no retry contract (\$tries or retryUntil()); every job declares its retries explicitly, never relying on worker defaults (references/jobs-and-queues.md, Retry, Backoff & Timeout)."
+            JOBS_OK=0
+        }
+        grep -qF 'public array $backoff' "$JOB_FILE" || {
+            fail "CHECK 07" "$JOB_REL does not declare public array \$backoff; every job declares its retry delays explicitly (references/jobs-and-queues.md, Retry, Backoff & Timeout)."
+            JOBS_OK=0
+        }
+        grep -qF 'public int $timeout' "$JOB_FILE" || {
+            fail "CHECK 07" "$JOB_REL does not declare public int \$timeout; every job declares its attempt timeout explicitly (references/jobs-and-queues.md, Retry, Backoff & Timeout)."
+            JOBS_OK=0
+        }
+        grep -qE 'public bool \$afterCommit *= *true' "$JOB_FILE" || {
+            fail "CHECK 07" "$JOB_REL does not declare public bool \$afterCommit = true; a dispatch inside an open transaction would otherwise run before its target rows commit (references/jobs-and-queues.md, Transaction Safety)."
+            JOBS_OK=0
+        }
+    done
+    # Resolve the ACTIVE queue connection from .env, then read that
+    # connection's own retry_after block from config/queue.php (never another
+    # connection's), and honor the connection-specific .env override.
+    QUEUE_CONN="$(grep -E '^QUEUE_CONNECTION=' "$PROJECT_PATH/.env" 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | tr -d '"' | tr -d "'")"
+    QUEUE_CONN="${QUEUE_CONN:-database}"
+    RETRY_AFTER="$(sed -n "/'${QUEUE_CONN}' => \[/,/],/p" "$PROJECT_PATH/config/queue.php" 2>/dev/null | grep "'retry_after'" | head -n 1 | grep -oE '[0-9]+' | tail -n 1)"
+    CONN_ENV_KEY=''
+    case "$QUEUE_CONN" in
+        database) CONN_ENV_KEY='DB_QUEUE_RETRY_AFTER' ;;
+        redis)    CONN_ENV_KEY='REDIS_QUEUE_RETRY_AFTER' ;;
+    esac
+    if [ -n "$CONN_ENV_KEY" ]; then
+        ENV_RETRY_AFTER="$(grep -E "^${CONN_ENV_KEY}=" "$PROJECT_PATH/.env" 2>/dev/null | head -n 1 | grep -oE '[0-9]+' | tail -n 1)"
+        [ -n "$ENV_RETRY_AFTER" ] && RETRY_AFTER="$ENV_RETRY_AFTER"
+    fi
+    MAX_TIMEOUT=''
+    WORKER_QUEUE_LIST=''
+    if [ "${#JOB_FILES[@]}" -gt 0 ]; then
+        MAX_TIMEOUT="$(sed -n "s/^.*public int \$timeout *= *\([0-9]\{1,\}\).*/\1/p" "${JOB_FILES[@]}" 2>/dev/null | sort -n | tail -n 1)"
+        WORKER_QUEUE_LIST="$(grep "queue:work" "$PROJECT_PATH/README.md" 2>/dev/null | grep -oE -e '--queue=[A-Za-z0-9_,]+' | head -n 1 | cut -d= -f2)"
+    fi
+    if [ -z "$RETRY_AFTER" ]; then
+        fail "CHECK 07" "config/queue.php does not declare the '$QUEUE_CONN' connection's retry_after; the job timeouts cannot be reconciled with the driver's re-release window (references/jobs-and-queues.md, Retry, Backoff & Timeout)."
+        JOBS_OK=0
+    elif [ -n "$MAX_TIMEOUT" ] && [ "$MAX_TIMEOUT" -ge "$RETRY_AFTER" ]; then
+        fail "CHECK 07" "the largest declared job timeout (${MAX_TIMEOUT}s) is not below the '$QUEUE_CONN' connection's retry_after (${RETRY_AFTER}s); the driver would re-release a job whose attempt is still running (references/jobs-and-queues.md, Retry, Backoff & Timeout)."
+        JOBS_OK=0
+    fi
+    # The (grep || true) keeps a missing/unreadable path from turning the
+    # pipeline into a nonzero status under pipefail, which would silently
+    # skip this check; only a surviving forbidden line may trigger the fail.
+    (grep -rn --include='*.php' -e '->onQueue(' -e '->onConnection(' \
+        "$PROJECT_PATH/app" "$PROJECT_PATH/routes" 2>/dev/null || true) \
+        | grep -vF '$this->onQueue(' >/dev/null && {
+        fail "CHECK 07" "a queue or connection is specified outside a job constructor; dispatch locations never assign queues (references/jobs-and-queues.md, Queue Assignment)."
+        JOBS_OK=0
+    }
+    grep -qF 'name="QUEUE_CONNECTION" value="sync"' "$PROJECT_PATH/phpunit.xml" || {
+        fail "CHECK 07" "phpunit.xml does not keep QUEUE_CONNECTION=sync; job tests must never depend on a real worker (references/jobs-and-queues.md, Testing)."
+        JOBS_OK=0
+    }
+    grep -q "queue:work" "$PROJECT_PATH/README.md" || {
+        fail "CHECK 07" "the project README does not document the queue worker command; deployment cannot configure its supervisor without it (references/jobs-and-queues.md, Queue Workers)."
+        JOBS_OK=0
+    }
+    if [ "${#JOB_FILES[@]}" -gt 0 ]; then
+        for QUEUE_NAME in $(sed -n "s/.*\$this->onQueue(['\"]\([^'\"]*\)['\"]).*/\1/p" "${JOB_FILES[@]}" 2>/dev/null | sort -u); do
+            printf '%s\n' "$WORKER_QUEUE_LIST" | tr ',' '\n' | grep -qFx "$QUEUE_NAME" || {
+                fail "CHECK 07" "the documented worker command's --queue= list does not consume the '$QUEUE_NAME' queue used by app/Jobs; a queue no worker consumes silently accumulates unfinished jobs (references/jobs-and-queues.md, Queue Workers)."
+                JOBS_OK=0
+            }
+        done
+    fi
+    [ "$JOBS_OK" -eq 1 ] && pass "queued jobs: queue assigned exactly once per constructor, tries/backoff/timeout/afterCommit contract declared, timeouts below the connection's retry_after, no dispatch-site queue assignment, worker command consumes every queue, sync queue connection in the suite"
 fi
 # Native password reset (references/authentication.md, Password Reset): the
 # broker is the only reset implementation and the two reset requests ship.

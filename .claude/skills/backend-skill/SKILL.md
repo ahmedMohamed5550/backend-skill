@@ -169,6 +169,7 @@ Builders return the manifest defined in `.claude/agents/backend-module-builder.m
     - factories: [Database\Factories\<Model>Factory]
     - migrations: [database/migrations/<timestamp>_<name>.php — final path; the file is staged as <final-path>.builder and renamed by the main agent]
     - enums: [App\Enums\<Name>]
+    - jobs: [App\Jobs\<Name>Job — only when the batch implements queued jobs; otherwise print an empty list]
     - tests: [tests/Feature/V1/<Module>Test.php]
     - files_created: [<every path created; staged migrations listed as their <final-path>.builder paths>]
     - open_questions: []   # MUST be empty; any entry means you stopped without guessing or overwriting
@@ -244,6 +245,7 @@ All application implementation must follow API Version 1.
 - Services: `App\Services\V1\{Module}`
 - Models: `App\Models`
 - Enums: `App\Enums`
+- Jobs: `App\Jobs`
 - Traits: `App\Traits`
 - Helpers: `App\Helpers`
 
@@ -705,6 +707,7 @@ The following reference files are mandatory and must be read and followed when c
 | `references/swagger.md` | L5-Swagger annotation standards | Annotating endpoints for Swagger. |
 | `references/testing.md` | Test environment, Feature and Unit test standards | Implementing or running tests. |
 | `references/file-storage.md` | File upload, replacement, deletion, storage consistency | Implementing file uploads or stored files. |
+| `references/jobs-and-queues.md` | Queued job structure, dispatching, queue assignment, retry/backoff/timeout defaults, failed jobs, workers, delayed jobs, chaining and batching, uniqueness and idempotency, transaction safety, job testing | Implementing asynchronous or queued work, or configuring queue workers. |
 
 Do not ignore relevant reference files.
 
@@ -764,6 +767,7 @@ Templates to adapt when implementing modules (not copied by the scaffold):
 
 - `templates/routes/module-routes.php` — approved structure for each module route file (see Routes).
 - `templates/app/Enums/ExampleEnum.php` — approved example for PHP Backed Enums (see PHP Enums).
+- `templates/app/Jobs/ExampleJob.php` — approved example for queued Jobs: constructor queue assignment, retry/backoff/timeout defaults, and after-commit dispatch (see Jobs and Queues).
 
 Optional feature templates (adapt only when the project requirements explicitly request the feature; never copied by the scaffold, and never added to `templates/composer.json`):
 
@@ -816,6 +820,7 @@ After creating the standardized foundation:
 - Verify that the project can run without configuration or syntax errors.
 - Verify the testing phase was completed following `references/testing.md`: the isolated test environment is configured, Feature Tests exist for the implemented modules, and the complete test suite passes.
 - When the project implements file uploads or stored files, verify file operations follow `references/file-storage.md`: database references match stored paths, and no files are deleted or overwritten before their related transaction commits.
+- When the project implements queued jobs, verify every `app/Jobs/*.php` job assigns its queue in its constructor through `$this->onQueue()` — exactly once — and declares its `tries` (or a `retryUntil()` window), `backoff`, `timeout`, and `$afterCommit = true` contract with every `timeout` below the queue connection's `retry_after`, that no dispatch location specifies a queue, that jobs carry idempotent `handle()` logic and dispatch only from the owning Services, that job-related tests use `Queue::fake()` / `Bus::fake()` instead of a real worker, that `phpunit.xml` keeps `QUEUE_CONNECTION=sync`, and that the project README documents the worker command consuming every queue the project uses (see `references/jobs-and-queues.md`).
 - Report any missing dependencies, environment limitations, or failed commands honestly.
 - Run the Project Completion Gate (`scripts/completion-gate.sh <project-folder-name>`) as the final verification step. The project is `READY` only when every gate criterion in the Project Completion Gate section passes; otherwise it remains `BLOCKED`.
 - Never hand off a `BLOCKED` project to the Frontend Team or any other team.
@@ -874,5 +879,20 @@ If anything is incomplete or failing, the project MUST remain `BLOCKED`:
 - Never skip mandatory templates or references.
 - Never run tests against the main project database.
 - Never delete or overwrite a stored file before its related database transaction commits.
+- Never use a queued job where the API response depends on the operation's result, and never implement asynchronous work the business requirements do not demand (see Jobs and Queues).
+- Never specify a job's queue at a dispatch location: every Job defines its queue in its constructor through `$this->onQueue()` (see Jobs and Queues).
+- Never dispatch a job whose target rows are created inside an uncommitted transaction; jobs carry `$afterCommit = true` so the dispatch defers until commit (see Jobs and Queues).
 - Never consider a project `READY`, report it complete, or hand it off to the Frontend Team or other teams while any Project Completion Gate criterion is incomplete or failing.
 - Never modify approved standards without explicit approval.
+
+## 28. Jobs and Queues
+
+Queued jobs are an optional, requirements-driven capability built on Laravel's own queue layer. The framework ships the complete infrastructure in every project: the `jobs`, `job_batches`, and `failed_jobs` tables migrate with the Laravel skeleton, `QUEUE_CONNECTION=database` is the approved default queue connection, and `QUEUE_CONNECTION=sync` stays in `phpunit.xml` for the test suite. No additional package is required or approved.
+
+- Use a queued job only when asynchronous execution provides real value (slow external I/O, heavy generation, delayed or retryable work); synchronous execution inside the module Service remains the default, and jobs are never a default architectural layer. Decide from the stated business requirements only — never invent asynchronous work.
+- Every Job class lives in `app/Jobs` (`App\Jobs`), follows the approved example template `templates/app/Jobs/ExampleJob.php`, and MUST assign its queue in its constructor through `$this->onQueue()`. Never specify the queue at a dispatch location — the queue is the job's own contract, defined exactly once in its constructor. Dispatching happens from the owning Service; Controllers never dispatch jobs.
+- Every job declares its execution contract explicitly (`$tries = 3`, `$backoff = [30, 120]`, `$timeout = 300` by default, with justified per-job customization), must be idempotent because queues deliver at-least-once, and carries `$afterCommit = true` so a dispatch inside an uncommitted `DB::transaction()` defers until commit. Every `$timeout` must stay below the queue connection's `retry_after` (the skeleton's 90-second `database` default is too small for the approved timeout defaults), so a project adopting jobs raises `retry_after` above its largest timeout as part of the jobs integration.
+- When a project uses jobs, the worker command consuming every queue the project uses (in priority order) must be documented in the project `README.md` — the main agent documents it when integrating the jobs that use the queues; a queue no worker consumes silently accumulates unfinished jobs.
+- Job-related tests never depend on a real worker: they fake the queue or bus (`Queue::fake()` / `Bus::fake()`), assert the pushed job and its constructor-assigned queue, and test `handle()` logic directly (see Jobs and Queues and `references/testing.md`).
+
+Follow `references/jobs-and-queues.md` for the complete standard, and follow `references/testing.md` for the surrounding test rules.

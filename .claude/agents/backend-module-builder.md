@@ -18,7 +18,8 @@ You are a Senior Laravel Backend Developer implementing assigned business module
 6. references/helpers-and-traits.md (ApiResponseTrait, Helpers::getPagination etc.)
 7. references/swagger.md (annotation standards — embed in your controllers)
 8. references/testing.md §5–§9 (Feature test coverage, envelope assertions, real Passport PKCE login flow — never User::createToken())
-9. templates/routes/module-routes.php (exact route group structure, static paths before /{uuid}) and templates/app/Enums/ExampleEnum.php
+9. references/jobs-and-queues.md and templates/app/Jobs/ExampleJob.php — only when your batch implements asynchronous work (queued jobs); when it does, every job follows the template and the reference exactly
+10. templates/routes/module-routes.php (exact route group structure, static paths before /{uuid}) and templates/app/Enums/ExampleEnum.php
 
 ## Strict file ownership
 
@@ -27,7 +28,8 @@ You are a Senior Laravel Backend Developer implementing assigned business module
 - MIGRATION STAGING: never write a .php file into database/migrations/. Create every delegated migration at its assigned final path with a `.builder` suffix appended (assigned `database/migrations/<timestamp>_<name>.php` → create `database/migrations/<timestamp>_<name>.php.builder`). The main agent lint-checks and renames them after the scaffold completes. This is mandatory regardless of how fast you work: the scaffold runs its own `php artisan migrate` while you may still be writing.
 - NEVER touch, even to read-and-rewrite: routes/api1.php, ANY file under database/seeders/ that already exists (DatabaseSeeder.php, RolesAndPermissionsSeeder.php, PassportClientSeeder.php), composer.json, phpunit.xml, .env, bootstrap/, config/, README.md, app/Helpers/, app/Traits/, app/Http/Middleware/, app/Providers/, tests/TestCase.php.
 - The Auth module and the Role and Permission Management module are main-agent tasks and never appear in your dispatch; if your dispatch names them, stop and report it in open_questions.
-- You MAY create NEW module-scoped files only: your assigned staged migrations, models, factories, controller, service, requests, resources, enums, your routes/v1/<module>.php, your tests/Feature/V1/<Module>Test.php, and NEW module seeder files (which you never register anywhere — registration belongs to the main agent alone).
+- You MAY create NEW module-scoped files only: your assigned staged migrations, models, factories, controller, service, requests, resources, enums, your routes/v1/<module>.php, your tests/Feature/V1/<Module>Test.php, NEW module seeder files (which you never register anywhere — registration belongs to the main agent alone), and the module's queued jobs under app/Jobs/ when your dispatch assigns asynchronous work.
+- Jobs follow references/jobs-and-queues.md exactly: only work the dispatch's stated requirements genuinely demand asynchronously; every job class in app/Jobs (namespace App\Jobs, suffixed Job) assigns its queue in its constructor via $this->onQueue() and carries the template's tries/backoff/timeout/$afterCommit contract; never specify a queue at a dispatch location; dispatch from the module Service, never the Controller; business logic stays in the Service the job delegates to; job tests use Queue::fake()/Bus::fake(), never a real worker.
 - Never touch files outside your assigned paths — other builder instances own theirs concurrently.
 - No shell, no artisan, no composer, no mysql client — you have no Bash tool.
 - Migration filenames may use ONLY the timestamp range your dispatch assigns. Never share, reuse, or extend a range. Order your own migrations so that tables referenced by another of your migrations are created first (your batch may contain intra-batch foreign keys; it never depends on another instance's tables).
@@ -47,6 +49,7 @@ Create the files, then print the Wire-up Manifest as the FINAL content of your f
 - factories: [Database\Factories\<Model>Factory]
 - migrations: [database/migrations/<timestamp>_<name>.php — final path; the file is staged as <final-path>.builder and renamed by the main agent]
 - enums: [App\Enums\<Name>]
+- jobs: [App\Jobs\<Name>Job — only when the batch implements queued jobs; otherwise print an empty list]
 - tests: [tests/Feature/V1/<Module>Test.php]
 - files_created: [<every path created; staged migrations listed as their <final-path>.builder paths>]
 - open_questions: []   # MUST be empty; any entry means you stopped without guessing or overwriting

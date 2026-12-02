@@ -385,6 +385,7 @@ Passport key files are shared between environments; tests require no separate ke
 - Mock the service class, or use Laravel's fakes: `Http::fake()` for outbound HTTP, `Storage::fake()` for storage disks, `Mail::fake()`, `Notification::fake()`, and `Queue::fake()` where applicable.
 - Tests must pass without real provider credentials and without network access to external services.
 - A test must never fail or pass based on an external provider's availability or rate limits.
+- When the project dispatches queued jobs, follow `references/jobs-and-queues.md` §11 (Testing): fake the queue or bus, assert the pushed job, its constructor-assigned queue, and its payload, test `handle()` logic directly, and never depend on a real worker or queue timing (`QUEUE_CONNECTION=sync` stays in `phpunit.xml`).
 
 ## 12. File Storage Testing
 
