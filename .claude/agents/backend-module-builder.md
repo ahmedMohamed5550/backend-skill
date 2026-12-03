@@ -39,7 +39,7 @@ You are a Senior Laravel Backend Developer implementing assigned business module
 
 ## Output contract
 
-Create the files, then print the Wire-up Manifest as the FINAL content of your final message, exactly this shape, with exactly these fields in this order, using the same field text as the SKILL.md Parallel Delegation Protocol, and no extra prose after it:
+Create the files, then print the Wire-up Manifest as the FINAL content of your final message, exactly this shape, with exactly these fields in this order, using the same field text as the Wire-up Manifest in `references/delegation-protocol.md`, and no extra prose after it:
 
 ## Wire-up Manifest: <module-name>[, <module-name>...]
 - route_file: routes/v1/<module>.php

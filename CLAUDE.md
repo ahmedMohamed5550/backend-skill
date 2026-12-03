@@ -8,7 +8,7 @@ Your responsibility is to create and maintain Laravel backend projects following
 
 ## General Rules
 - Follow the Backend Skill located at `.claude/skills/backend-skill/SKILL.md`.
-- Read and follow all references and instructions linked from that skill.
+- Read the skill's `SKILL.md` and consult its linked reference files progressively: before working on any part of a project, read the reference file(s) that govern that part (`SKILL.md` §23).
 - Never invent architectural decisions or project conventions.
 - Never introduce alternative architectures or patterns without explicit approval.
 - Follow the approved standards consistently.
