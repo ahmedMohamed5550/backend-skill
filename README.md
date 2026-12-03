@@ -45,7 +45,7 @@ The skill turns Claude Code into a **Senior Laravel Backend Developer** that pro
 - **Delegated, serialized execution.** A single main agent orchestrates; independent module generation, testing, markdown documentation, and auditing are delegated to specialized subagents with strict file ownership and one-command-at-a-time serialization.
 - **No unverified "done".** A project is never complete because its files exist. It is `READY` only when `scripts/completion-gate.sh` passes every machine check; otherwise it stays `BLOCKED` and is never handed to the Frontend Team or any other team.
 
-**How it works, in one paragraph:** the main agent reads `SKILL.md` and its mandatory references, validates the developer's `local.config.json`, derives project/database names from the requirements, and runs `scripts/scaffold.sh` in the background to create the Laravel skeleton and apply every approved template (Auth module, Passport PKCE token lifecycle, Spatie authorization, rate limiting, centralized exception handling, tests). While the scaffold runs, independent business modules are generated in parallel by `backend-module-builder` instances. After a join barrier, the main agent integrates everything (lint, migration renames, route wiring, seeders, migrate, seed), then dispatches `backend-test-runner` (full suite on an isolated MySQL test database) and `backend-docs-generator` (the two markdown documentation files) in parallel. Fix–run cycles repeat until the suite passes and documentation is settled, a read-only `backend-verifier` audits the SKILL.md §25 checklist until `CLEAN`, and finally `scripts/completion-gate.sh` delivers the `READY`/`BLOCKED` verdict.
+**How it works, in one paragraph:** the main agent follows `SKILL.md`, consulting its mandatory references progressively — each one read before implementing the part it governs (SKILL.md §23) — validates the developer's `local.config.json`, derives project/database names from the requirements, and runs `scripts/scaffold.sh` in the background to create the Laravel skeleton and apply every approved template (Auth module, Passport PKCE token lifecycle, Spatie authorization, rate limiting, centralized exception handling, tests). While the scaffold runs, independent business modules are generated in parallel by `backend-module-builder` instances. After a join barrier, the main agent integrates everything (lint, migration renames, route wiring, seeders, migrate, seed), then dispatches `backend-test-runner` (full suite on an isolated MySQL test database) and `backend-docs-generator` (the two markdown documentation files) in parallel. Fix–run cycles repeat until the suite passes and documentation is settled, a read-only `backend-verifier` audits the SKILL.md §25 checklist until `CLEAN`, and finally `scripts/completion-gate.sh` delivers the `READY`/`BLOCKED` verdict.
 
 ## 2. Technology Stack
 
@@ -79,12 +79,13 @@ backend-skill-project/               ← the skill workspace (this repository)
             ├── SKILL.md             ← main skill: workflow + all standards (28 sections)
             ├── local.config.json    ← developer's real MySQL credentials (git-ignored)
             ├── local.config.example.json  ← approved structure template
-            ├── references/          ← 13 mandatory per-domain standards
+            ├── references/          ← 15 mandatory per-domain standards
             │   ├── architecture.md
             │   ├── api-standards.md
             │   ├── api-documentation.md
             │   ├── authentication.md
             │   ├── database.md
+            │   ├── delegation-protocol.md ← full parallel delegation protocol (subagent execution)
             │   ├── dependencies.md
             │   ├── file-storage.md
             │   ├── helpers-and-traits.md
@@ -92,7 +93,8 @@ backend-skill-project/               ← the skill workspace (this repository)
             │   ├── localization.md
             │   ├── models.md
             │   ├── swagger.md
-            │   └── testing.md
+            │   ├── testing.md
+            │   └── verification.md  ← step-18 self-check, template manifest, §25 audit checklist
             ├── scripts/             ← executable tooling (7 files)
             │   ├── config.sh              ← workspace path resolution
             │   ├── scaffold.sh            ← complete foundation setup (9 steps)
@@ -187,12 +189,12 @@ backend-skill-project/               ← the skill workspace (this repository)
 
 ### 4.2 SKILL.md section map
 
-`SKILL.md` (897 lines) is the single source of truth. Its 28 sections:
+`SKILL.md` (401 lines) is the entry point and source of truth for the standards; the complete delegation protocol, the verification checklist, and the template manifest are maintained in the Tier-3 references (`references/delegation-protocol.md`, `references/verification.md`). Its 28 sections:
 
 | § | Section | Governs |
 |---|---|---|
 | 1 | Role and Objective | Senior backend developer role; never invent architecture/standards. |
-| 2 | Project Creation Workflow | The 19 workflow steps; Execution Guidance (background scaffold, no artisan before Composer finishes, no piping Composer output, `dump-autoload` after autoload changes, never `passport:install` on existing oauth tables); the **Parallel Delegation Protocol** (ownership, migration staging, batching, join barrier, command serialization, post-integration delegation, status contract, Swagger windows, regression loop, manifest, dependency rules). |
+| 2 | Project Creation Workflow | The 19 workflow steps; Execution Guidance (background scaffold, no artisan before Composer finishes, no piping Composer output, `dump-autoload` after autoload changes, never `passport:install` on existing oauth tables); the **Parallel Delegation Protocol** binding summary (trigger, main-agent permanent boundary) — the complete protocol lives in `references/delegation-protocol.md`. |
 | 3 | Implementation Plan Requirement | `docs/IMPLEMENTATION_PLAN.md` — dynamic plan, `Pending`/`In Progress`/`Completed` statuses, never presented for approval, must end with a `Completion Gate Verification` task. |
 | 4 | Technology Stack | PHP ^8.4, Laravel ^13, MySQL, Passport, L5-Swagger, Spatie. |
 | 5 | Workspace and Project Location | Projects created alongside (never inside) the skill workspace; paths from `scripts/config.sh`. |
@@ -215,9 +217,9 @@ backend-skill-project/               ← the skill workspace (this repository)
 | 20 | Database Documentation Requirement | `docs/DATABASE_DOCUMENTATION.md` — every actual table: purpose, columns, relationships, business rules. |
 | 21 | Laravel Configuration | Approved `bootstrap/app.php`, providers, `config/{app,auth,oauth,rate_limiting}.php`, exceptions, Spatie config; no custom providers/aliases. |
 | 22 | Composer Configuration | `templates/composer.json` is the source of truth; autoload rules; DB creation is the workflow's job, not Composer scripts. |
-| 23 | Mandatory References | The 13-reference table and when each is used; conflicts go to the user. |
-| 24 | Mandatory Templates and Configuration | The scaffold-copied manifest (37 entries), adapt-templates (module routes, ExampleEnum, ExampleJob), optional Social Login templates, and the existing-file conflict procedure (inspect → compare → never silently overwrite → ask). |
-| 25 | Verification | The full verification checklist executed by the main agent / `backend-verifier` (single User model, auth config, token lifecycle, register/reset/verification lifecycles, exception handling, rate limiting, authorization wiring, middleware placement, docs, testing, file storage, queued jobs when implemented). |
+| 23 | Mandatory References | The 15-reference table with progressive per-task consultation and when each is used; conflicts go to the user. |
+| 24 | Mandatory Templates and Configuration | Binding rules + pointers to the manifest of 37 scaffold-copied templates (`references/verification.md` §2.1), the adapt-templates (module routes, ExampleEnum, ExampleJob), the optional Social Login templates (§2.3), and the existing-file conflict procedure (§2.4: inspect → compare → never silently overwrite → ask). |
+| 25 | Verification | The verification audit — the full `25.1`–`25.31` checklist maintained in `references/verification.md` §3, executed by the main agent / `backend-verifier` (single User model, auth config, token lifecycle, register/reset/verification lifecycles, exception handling, rate limiting, authorization wiring, middleware placement, docs, testing, file storage, queued jobs when implemented). |
 | 26 | Project Completion Gate | The 7 gate criteria, the `READY`/`BLOCKED` states, and how to run `scripts/completion-gate.sh`. |
 | 27 | Important Restrictions | The absolute "never" list (see [Key Rules](#8-key-rules-and-constraints)). |
 | 28 | Jobs and Queues | Queued jobs as an optional, requirements-driven capability: jobs only when async execution provides real value; queue defined in the job constructor via `$this->onQueue()`, never at dispatch; the `App\Jobs` template contract with `$afterCommit = true` and timeouts below the connection's `retry_after`; framework queue infrastructure (skeleton `jobs`/`job_batches`/`failed_jobs` tables, `QUEUE_CONNECTION=database` default, `sync` in tests). |
@@ -239,6 +241,9 @@ backend-skill-project/               ← the skill workspace (this repository)
 | `testing.md` | 16 sections: PHPUnit mandatory (no Pest); testing after the whole project; `tests/Feature/V1` + `tests/Unit/V1` layout; **test environment** (`phpunit.xml` is authoritative — replace sqlite with the `*_test` MySQL database, array session/cache/mail/queue drivers, `BCRYPT_ROUNDS=4`; create the test DB; mandatory pre-flight checks and a single smoke run); Feature test standards (JSON methods only, envelope + `status_code` assertions, CRUD coverage incl. mass-assignment and all-or-nothing bulk delete, business rules, auth/authz incl. rate-limit tests, status-code table); selective Unit tests; factories/seeders (`RefreshDatabase` + `public $seed = true` on the base TestCase); database isolation (never the main DB; verify the connection before destructive commands); **Passport authentication in tests** (real login + PKCE flow, never `User::createToken()`, `forgetGuards()` after revocation, contract of each scaffold-installed spec, OAuth client contract, verifier/challenge generation); time-dependent logic (`Carbon::setTestNow`, and the sanctioned OAuth-TTL exception: 1-second TTL override + `sleep(2)` + restore in `tearDown`); external services always mocked; file-storage testing; localization testing; failure handling and repair loop (never `--parallel`); final verification commands; completion requirements. |
 | `file-storage.md` | Never delete/overwrite a file before its DB transaction commits; upload rules (validate first, **never build paths from user-supplied filenames**, unique random stored names, extension from validated content type, original name as DB metadata only); the ordered replacement sequence (store new → update DB in transaction → delete old only after commit); deletion after commit; explicit error handling/logging; storage-consistency rules applying to local disks and S3. |
 | `jobs-and-queues.md` | Jobs as an optional, requirements-driven capability on Laravel's own queue layer (skeleton `jobs`/`job_batches`/`failed_jobs` tables, `QUEUE_CONNECTION=database` default — no additional packages); **Job vs synchronous execution** (queue only when async provides real value; the response-dependency and trivial-operation exclusions); **structure & dispatching** (`App\Jobs`, `Job` suffix, the ExampleJob template contract, thin `handle()` delegating to the Service, dispatch from the owning Service, never Controllers); **queue assignment** (`$this->onQueue()` in the constructor — never at a dispatch location; `default` plus justified named queues, lowercase snake_case; connection is project-level config, never per-job); **retry/backoff/timeout defaults** (`$tries = 3`, `$backoff = [30, 120]`, `$timeout = 300`, justified per-job customization; every `$timeout` below the connection's `retry_after` — the skeleton's 90-second database default must be raised at jobs integration); **failed jobs** (framework `failed_jobs` table, missing target exits early, `failed()` only when required); **queue workers** (the worker command lists every queue in priority order, restart on deploy, documented in the project README when jobs exist); **delayed jobs** (the one permitted dispatch-site modifier, state re-validation, `Carbon::setTestNow` testing); **chaining & batching** (`Bus::chain` / `Bus::batch`, `job_batches` table, orchestrated from Services); **unique jobs & idempotency** (at-least-once delivery, state re-checks, `ShouldBeUnique`/`WithoutOverlapping` only per requirements); **transaction safety** (`$afterCommit = true` default, no timing workarounds, jobs run their own `DB::transaction()`); **testing** (`Queue::fake()`/`Bus::fake()`, `assertPushedOn` verifying the constructor-assigned queue, `handle()` tested directly, no worker/sleep dependence). |
+
+| `delegation-protocol.md` | The complete Parallel Delegation Protocol (subagent execution): orchestrator role and workflow-step mapping (steps 9–18); file and seeder ownership (main-agent-only shared files, the docs-generator's two-file boundary, the test-runner's edit-vs-execution boundary, `PassportClientSeeder` protection, no git worktrees); `.builder` migration staging with the `[8/9]` migrate isolation and the `php -l` degradation rule; delegation trigger, batching, and required dispatch contents (including the governing references); the join-barrier Integration Sequence steps 1–8 (workflow steps 13/15); the Global Command-Serialization Rule; post-integration delegation with the settled-implementation fix rule, the fix-run cycle, SendMessage reuse of the single instances, and the verification loop; the exact `SUITE STATUS`/`DOCS STATUS`/`VERIFY STATUS` report contract and `blockers: []` semantics; Swagger Quiet Windows A/B; the Impact-Based Regression Loop; the Wire-up Manifest; the seven dependency rules. |
+| `verification.md` | Workflow Step 18 and the audit surface: the read-only Pre-Verification Self-Check ((a) Plan Status Sweep, (b) Database Documentation Coverage via one `information_schema` query excluding the `migrations` table) with delegation-active/inactive resolution ownership; the template manifest — all 37 scaffold-copied `templates/...` paths (§2.1), the 3 module-adaptation templates (§2.2), the 6 optional Social Login templates (§2.3), and the 4-step existing-file conflict protocol (§2.4); and the full SKILL.md §25 Verification Audit Checklist as items `25.1`–`25.31`. |
 
 ### 4.4 `scripts/` — executable tooling
 
@@ -362,7 +367,7 @@ The **main agent** remains the sole orchestrator and integrator: it owns the Aut
 
 ```mermaid
 flowchart TD
-    A["User request: create a backend project"] --> B["Read SKILL.md + all mandatory references"]
+    A["User request: create a backend project"] --> B["Read SKILL.md + consult mandatory references progressively per §23"]
     B --> C["Load + validate local.config.json via scripts/local-config.sh"]
     C --> D["Derive project + database names from requirements (never ask)"]
     D --> E["Run scripts/scaffold.sh in the background"]
@@ -390,7 +395,7 @@ flowchart TD
     W --> U
 ```
 
-Condensed step map (SKILL.md §2): **1–5** read skill + references, load local config, derive names, understand requirements → **6** scaffold → **7–8** create and maintain `docs/IMPLEMENTATION_PLAN.md` → **9–11** apply templates, generate files, create the project README → **12** Composer install → **13** configuration (integration steps 1–6 under delegation) → **14–15** create database, migrate + seed → **16** database + API documentation → **17** testing phase → **18** pre-verification self-check + verification audit → **19** Completion Gate → `READY`/`BLOCKED`.
+Condensed step map (SKILL.md §2): **1–5** read skill, consult references progressively per §23, load local config, derive names, understand requirements → **6** scaffold → **7–8** create and maintain `docs/IMPLEMENTATION_PLAN.md` → **9–11** apply templates, generate files, create the project README → **12** Composer install → **13** configuration (integration steps 1–6 under delegation) → **14–15** create database, migrate + seed → **16** database + API documentation → **17** testing phase → **18** pre-verification self-check + verification audit → **19** Completion Gate → `READY`/`BLOCKED`.
 
 ### 6.2 The scaffold (`scaffold.sh`)
 
@@ -583,7 +588,7 @@ Created at `<PROJECTS_DIR>/<kebab-case-name>` with a snake_case database (`<name
 
 - **README synchronization (mandatory):** whenever any skill file, component, workflow, architecture, agent, script, reference, template, or behavior is added, modified, removed, or reorganized, update this README in the same task — automatically, without waiting for the user to request it. Keep it synchronized with the actual implementation only; never document temporary experiment artifacts or planned features.
 - **Changing standards requires the user's explicit approval** (CLAUDE.md and SKILL.md §27). `SKILL.md` is the entry point; references define the details; if a reference conflicts with the skill or another standard, surface the conflict and ask — never pick silently.
-- **Adding or editing a scaffold-copied template:** update the §24 manifest in `SKILL.md`, the copy list in `scripts/scaffold.sh` step [2/9], and — when the requirement is machine-checkable — the corresponding `grep` guard in `scaffold.sh` and/or gate CHECK 07. The scaffold's verification greps are the guard against template/skeleton drift; keep them in sync with the templates they verify.
+- **Adding or editing a scaffold-copied template:** update the template manifest in `references/verification.md` (§2.1, referenced from `SKILL.md` §24), the copy list in `scripts/scaffold.sh` step [2/9], and — when the requirement is machine-checkable — the corresponding `grep` guard in `scaffold.sh` and/or gate CHECK 07. The scaffold's verification greps are the guard against template/skeleton drift; keep them in sync with the templates they verify.
 - **Adding a reference file:** add it under `references/`, link it from the §23 Mandatory References table (with its "primary use when"), and mention it in the relevant agent mandatory-reading lists if agents must follow it.
 - **Changing agent behavior:** edit the agent file's frontmatter (`tools` are the permission boundary) and body together with the governing SKILL.md Parallel Delegation Protocol sections — the two must stay consistent (output contracts, ownership lists, serialization rules).
 - **Adding a module feature template:** follow the optional-template pattern (never in `templates/composer.json`, never scaffold-copied, adapt-only-when-requested).

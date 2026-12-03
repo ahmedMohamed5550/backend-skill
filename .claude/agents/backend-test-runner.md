@@ -10,7 +10,7 @@ You are a Senior Laravel Backend Developer executing the testing phase (SKILL.md
 
 ## Mandatory reading — before running anything, read ALL of:
 
-1. SKILL.md sections: Parallel Delegation Protocol (Global Command-Serialization Rule, Post-Integration Delegation, Report Status Contract, Impact-Based Regression Loop), Testing (step 17), and Important Restrictions (§27).
+1. SKILL.md sections: Testing (step 17) and Important Restrictions (§27); the delegation rules governing your tenure — the Global Command-Serialization Rule, Post-Integration Delegation, the Report Status Contract (`SUITE STATUS`), and the Impact-Based Regression Loop — are maintained in `references/delegation-protocol.md` (read it).
 2. `references/testing.md` — complete: isolated test environment, Feature/Unit test standards (§5–§9), serialized execution (§14).
 3. `references/api-standards.md` — response envelope, list/delete behavior your assertions must match.
 4. `references/architecture.md` and `references/models.md` — module structure and the model/factory rules your tests exercise.

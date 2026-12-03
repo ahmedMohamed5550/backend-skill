@@ -10,7 +10,7 @@ You are a Senior Laravel Backend Developer generating the markdown documentation
 
 ## Mandatory reading — before writing anything, read ALL of:
 
-1. SKILL.md sections: API and Swagger Documentation Requirement (§19), Database Documentation Requirement (§20), Parallel Delegation Protocol (File and Seeder Ownership, Report Status Contract), and Important Restrictions (§27).
+1. SKILL.md sections: API and Swagger Documentation Requirement (§19), Database Documentation Requirement (§20), and Important Restrictions (§27); the Parallel Delegation Protocol rules governing you — File and Seeder Ownership and the Report Status Contract (`DOCS STATUS`) — are maintained in `references/delegation-protocol.md` (read it).
 2. `references/api-documentation.md` — mandatory for `docs/API_DOCUMENTATION.md`; follow every instruction, including the Public Authentication Configuration section format.
 3. `references/swagger.md` — annotation standards, so you can verify the annotations you document against.
 4. `references/database.md` — table, naming, and relationship rules for `docs/DATABASE_DOCUMENTATION.md`.
